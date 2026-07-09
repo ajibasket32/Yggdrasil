@@ -1,21 +1,66 @@
-.env
-.idea/
-.vscode/
-*.log
-
+```
+# Python
 __pycache__/
 *.py[cod]
-.mypy_cache/
-.pytest_cache/
-.ruff_cache/
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+ENV/
+env.bak/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Environment
+.env
+.env.local
+*.env.*
+
+# Logs
+*.log
+
+# Coverage
 .coverage
 htmlcov/
+.coverage.*
+.cache
 
-frontend/node_modules/
-frontend/dist/
-frontend/coverage/
+# Temporary files
+*.tmp
+.DS_Store
+Thumbs.db
 
-backend/.venv/
+# MyPy
+.mypy_cache/
+.dmypy.json
+dmypy.json
 
-test-results/
-playwright-report/
+# PyTest
+.pytest_cache/
+
+# Build systems
+target/
+.gradle/
+```

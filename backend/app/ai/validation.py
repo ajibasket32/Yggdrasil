@@ -29,13 +29,11 @@ FORBIDDEN_PATTERNS = (
         re.IGNORECASE,
     ),
     re.compile(
-        r"\b(?:you|player|character)\s+(?:gain|gains|receive|receives|lose|loses)"
-        r"\s+[-+]?\d+\b",
+        r"\b(?:you|player|character)\s+(?:gain|gains|receive|receives|lose|loses)" r"\s+[-+]?\d+\b",
         re.IGNORECASE,
     ),
     re.compile(
-        r"\b[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-"
-        r"[89ab][0-9a-f]{3}-[0-9a-f]{12}\b",
+        r"\b[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-" r"[89ab][0-9a-f]{3}-[0-9a-f]{12}\b",
         re.IGNORECASE,
     ),
 )
@@ -75,9 +73,7 @@ class NarrativeValidator:
                 "Provider output referenced entities outside the request boundary"
             )
         if any(pattern.search(output.text) for pattern in FORBIDDEN_PATTERNS):
-            raise NarrativeValidationError(
-                "Provider output attempted to encode gameplay authority"
-            )
+            raise NarrativeValidationError("Provider output attempted to encode gameplay authority")
         if output.tone not in ALLOWED_TONES:
             raise NarrativeValidationError("Provider output used an unsupported tone")
         return output

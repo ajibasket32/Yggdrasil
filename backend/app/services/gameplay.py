@@ -35,7 +35,7 @@ from app.models.gameplay import (
     CharacterSkill,
     EquippedItem,
     Inventory,
-    InventoryItem,
+    InventoryItem as InventoryItemModel,
     Item,
     Location,
 )
@@ -59,6 +59,23 @@ from app.schemas.gameplay import (
     SkillView,
     StatBlock,
     TravelResult,
+)
+from .helpers import (
+    apply_stats_to_character,
+    build_character_sheet,
+    build_character_summary,
+    build_equipment_view,
+    build_inventory_view,
+    build_location_views,
+    entry_from_model,
+    fingerprint,
+    get_owned_character,
+    guard_idempotent_operation,
+    item_rule_from_model,
+    record_idempotent_result,
+    stats_from_character,
+    validate_and_equip_item,
+    validate_and_execute_travel,
 )
 
 
@@ -1059,7 +1076,7 @@ class CharacterService:
             setattr(character, name, value)
 
     @staticmethod
-    def _entry(entry: InventoryItem) -> InventoryEntry:
+    def _entry(entry: InventoryItemModel) -> InventoryEntry:
         return InventoryEntry(
             entry_id=entry.id,
             item_id=entry.item_id,
