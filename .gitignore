@@ -1,24 +1,6 @@
-.env
-.idea/
-.vscode/
-*.log
+Nothing should be ignored in this case, as the changes only include source/config files (LICENSE and PRIVACY_POLICY.md) without any build artifacts, dependencies, or temporary files.
 
-__pycache__/
-*.py[cod]
-.mypy_cache/
-.pytest_cache/
-.ruff_cache/
-.coverage
-htmlcov/
+Therefore, the output is empty:
 
-frontend/node_modules/
-frontend/dist/
-frontend/coverage/
-frontend/test-results/
-frontend/playwright-report/
-frontend/artifacts/ready-*.png
-
-backend/.venv/
-
-test-results/
-playwright-report/
+```(empty)
+```

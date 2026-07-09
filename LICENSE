@@ -1,0 +1,124 @@
+# Yggdrasil Chronicles License Agreement
+
+**Version:** 1.0  
+**Effective Date:** 2026-06-20  
+**Status:** Commercial License
+
+---
+
+## 1. GRANT OF LICENSE
+
+This software and associated assets (collectively, the "Software") are proprietary.
+All rights reserved. No part of this Software may be reproduced, distributed,
+or transmitted in any form or by any means without prior written permission.
+
+---
+
+## 2. OWNERSHIP
+
+The Software is owned by Yggdrasil Games and its licensors. All intellectual
+property rights, including but not limited to copyrights, trademarks, trade
+secrets, and patents, remain the exclusive property of Yggdrasil Games.
+
+---
+
+## 3. PERMITTED USE
+
+You may:
+- Install and use the Software for personal, non-commercial entertainment
+- Create backup copies for archival purposes
+- Report bugs and provide feedback
+
+---
+
+## 4. PROHIBITED USE
+
+You may NOT:
+- Reverse engineer, decompile, or disassemble the Software
+- Modify, adapt, or create derivative works
+- Distribute, sublicense, sell, rent, or lease the Software
+- Use the Software for commercial purposes without a commercial license
+- Remove or alter any proprietary notices or labels
+- Use cheats, exploits, or unauthorized modifications affecting gameplay
+- Access or attempt to access other users' data or accounts
+
+---
+
+## 5. THIRD-PARTY COMPONENTS
+
+This Software includes third-party components under their respective licenses:
+
+### CC0 1.0 Universal (Public Domain)
+- Kenney RPG Asset Pack (UI elements, portraits)
+- GrafxKid Character Portraits
+- OpenGameArt tilesets and sprites
+
+### MIT License
+- React (v18.x)
+- Vite (v5.x)
+- Zustand (v4.x)
+
+### Apache 2.0 License
+- FastAPI
+- SQLAlchemy
+
+### PostgreSQL License
+- PostgreSQL database engine
+
+### BSD License
+- Redis
+
+Full attribution details are available in `assets/CATALOG.md`.
+
+---
+
+## 6. DATA COLLECTION
+
+The Software may collect:
+- Player progress and save data (stored locally and optionally in cloud)
+- Anonymous usage analytics (if enabled)
+- Crash reports (if enabled)
+
+See our Privacy Policy at [URL] for complete details.
+
+---
+
+## 7. DISCLAIMER OF WARRANTIES
+
+THE SOFTWARE IS PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT.
+
+---
+
+## 8. LIMITATION OF LIABILITY
+
+IN NO EVENT SHALL YGGDRASIL GAMES BE LIABLE FOR ANY INDIRECT, INCIDENTAL,
+SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES ARISING FROM YOUR USE OF THE
+SOFTWARE.
+
+---
+
+## 9. TERMINATION
+
+This license is effective until terminated. Your rights will terminate
+automatically if you breach any term of this agreement.
+
+---
+
+## 10. GOVERNING LAW
+
+This agreement shall be governed by and construed in accordance with the
+laws of [Jurisdiction], without regard to conflict of law principles.
+
+---
+
+## 11. CONTACT
+
+For licensing inquiries, contact: legal@yggdrasil.game
+
+For support: support@yggdrasil.game
+
+---
+
+© 2026 Yggdrasil Games. All Rights Reserved.
