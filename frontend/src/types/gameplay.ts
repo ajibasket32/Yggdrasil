@@ -339,3 +339,13 @@ export interface SaveSummary {
   status: string;
   created_at: string;
 }
+
+export interface UseItemResult {
+  character_id: string;
+  item_id: string;
+  hp_restored: number;
+  mp_restored: number;
+  current_hp: number;
+  current_mp: number;
+  quantity_remaining: number;
+}

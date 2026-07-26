@@ -560,6 +560,14 @@ class CombatService:
             "items": items,
         }
         encounter.rewards_applied = True
+        # Progress MONSTER_KILL quest objectives through the same repository
+        # fallback travel uses; it intentionally skips journal/outbox writes
+        # because the full WorldService path is not reachable from combat.
+        from app.repositories.world import WorldRepository
+
+        await WorldRepository(self._uow._session).progress_matching(
+            encounter.player_id, character, "MONSTER_KILL", monster.id
+        )
         await self._event(
             encounter,
             "combat.ended",

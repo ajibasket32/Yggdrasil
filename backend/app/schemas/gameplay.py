@@ -240,3 +240,17 @@ class TravelResult(BaseModel):
     origin: LocationView
     destination: LocationView
     newly_discovered: bool
+
+
+class UseItemRequest(BaseModel):
+    inventory_item_id: UUID
+
+
+class ItemUseResult(BaseModel):
+    character_id: UUID
+    item_id: UUID
+    hp_restored: int = Field(ge=0)
+    mp_restored: int = Field(ge=0)
+    current_hp: int = Field(ge=0)
+    current_mp: int = Field(ge=0)
+    quantity_remaining: int = Field(ge=0)

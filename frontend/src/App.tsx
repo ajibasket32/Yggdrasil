@@ -95,6 +95,13 @@ const bgmKeyForLocation = (
   return "city";
 };
 
+const FINAL_QUEST_TITLE = "The Sylvan Guardian";
+const INTRO_TEXT =
+  "Valeris City stirs at dawn. Rumors speak of a Guardian awakened deep in " +
+  "the Sylvan Branch. Speak with Blacksmith Hagar to find honest work, " +
+  "follow the road through the Outskirts to Greenwood Verge, and grow " +
+  "strong enough to face what waits beneath the boughs.";
+
 const presentationForNpc = (npc: Npc): PresentationLocation => {
   const name = npc.name.toLowerCase();
   const occupation = npc.occupation.toLowerCase();
@@ -315,6 +322,7 @@ const App = () => {
       );
       await inspectCharacter(created.id);
       returnToExploration();
+      setInteractionText(INTRO_TEXT);
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : "Character creation failed",
@@ -680,6 +688,28 @@ const App = () => {
     }
   };
 
+  const consumeItem = async (inventoryItemId: string) => {
+    if (character === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await gameApi.useItem(
+        playerId,
+        character.id,
+        inventoryItemId,
+        crypto.randomUUID(),
+      );
+      setInteractionText(
+        `Recovered ${result.hp_restored} HP and ${result.mp_restored} MP.`,
+      );
+      await inspectCharacter(character.id);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Item use failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const loadSave = async (save: SaveSummary) => {
     setBusy(true);
     setError(null);
@@ -735,7 +765,7 @@ const App = () => {
               className="eyebrow"
               style={{ color: "#fff", marginBottom: "2rem" }}
             >
-              v1.4 Finished Cut
+              v1.5 Publish Cut
             </p>
             <div className="title-menu">
               {existingCharacters.length > 0 ? (
@@ -1149,6 +1179,20 @@ const App = () => {
                                 <li key={item.inventory_item_id}>
                                   <strong>{item.name}</strong> × {item.quantity}
                                   {item.is_quest_item ? " · Protected" : ""}
+                                  {item.item_type === "CONSUMABLE" &&
+                                    !item.is_quest_item && (
+                                      <button
+                                        type="button"
+                                        disabled={busy}
+                                        style={{ marginLeft: "0.5rem" }}
+                                        onClick={() => {
+                                          void consumeItem(item.inventory_item_id);
+                                          setMenuView("NONE");
+                                        }}
+                                      >
+                                        Use
+                                      </button>
+                                    )}
                                 </li>
                               ))}
                             </ul>
@@ -1309,14 +1353,58 @@ const App = () => {
 
                     {menuView === "ENDING" && (
                       <div style={{ textAlign: "center", padding: "2rem" }}>
-                        <h2 style={{ fontSize: "3rem", marginBottom: "2rem" }}>
-                          The End
+                        <h2 style={{ fontSize: "3rem", marginBottom: "1rem" }}>
+                          {quests.some(
+                            (quest) =>
+                              quest.title === FINAL_QUEST_TITLE &&
+                              quest.status === "COMPLETED",
+                          )
+                            ? "The Guardian Falls"
+                            : "The Road Rests"}
                         </h2>
-                        <p style={{ fontSize: "1.2rem", marginBottom: "2rem" }}>
-                          Thank you for playing the Yggdrasil Chronicles MVP
-                          Candidate. Your journey as {character.name} the{" "}
-                          {character.current_job.name} ends here.
+                        <p style={{ fontSize: "1.1rem", marginBottom: "1.5rem" }}>
+                          {quests.some(
+                            (quest) =>
+                              quest.title === FINAL_QUEST_TITLE &&
+                              quest.status === "COMPLETED",
+                          )
+                            ? `The Sylvan Guardian is defeated, and the roads of ` +
+                              `Valeria are safe again. Songs will remember ` +
+                              `${character.name} the ${character.current_job.name}.`
+                            : `${character.name} the ${character.current_job.name} ` +
+                              `sets down their pack for now. The Guardian still ` +
+                              `waits in the Sylvan Branch, should they return.`}
                         </p>
+                        <div
+                          className="stat-grid"
+                          style={{
+                            maxWidth: "420px",
+                            margin: "0 auto 2rem",
+                          }}
+                        >
+                          <div>
+                            <span>Level</span>
+                            <strong>{character.level}</strong>
+                          </div>
+                          <div>
+                            <span>Gold</span>
+                            <strong>{character.gold}</strong>
+                          </div>
+                          <div>
+                            <span>Quests completed</span>
+                            <strong>
+                              {
+                                quests.filter(
+                                  (quest) => quest.status === "COMPLETED",
+                                ).length
+                              }
+                            </strong>
+                          </div>
+                          <div>
+                            <span>Chronicle entries</span>
+                            <strong>{journal.length}</strong>
+                          </div>
+                        </div>
                         <div
                           style={{
                             display: "flex",

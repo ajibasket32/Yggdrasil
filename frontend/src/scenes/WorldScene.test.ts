@@ -10,6 +10,7 @@ describe("WorldScene", () => {
     scene.load = { image: vi.fn(), spritesheet: vi.fn() };
     scene.textures = { exists: vi.fn(() => false) };
     scene.add = {
+      zone: vi.fn(() => ({})),
       tileSprite: vi.fn(function (this: any) {
         return {
           setOrigin: vi.fn(function (this: any) {
@@ -95,6 +96,12 @@ describe("WorldScene", () => {
     scene.physics = {
       world: { setBounds: vi.fn() },
       add: {
+        staticGroup: vi.fn(() => ({
+          add: vi.fn(),
+          clear: vi.fn(),
+        })),
+        existing: vi.fn(),
+        collider: vi.fn(() => ({ destroy: vi.fn() })),
         sprite: vi.fn(function (this: any) {
           return {
             setScale: vi.fn(function (this: any) {
@@ -339,7 +346,7 @@ describe("WorldScene", () => {
 
     expect(scene.markerPosition("NPC", "Blacksmith Hagar", 0)).toEqual({
       x: 450,
-      y: 345,
+      y: 455,
     });
     expect(scene.markerPosition("NPC", "Innkeeper Elena", 0)).toEqual({
       x: 780,

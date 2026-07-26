@@ -31,7 +31,7 @@ describe("Title Flow and Character Creation", () => {
     installFetch(false);
     render(<App />);
     expect(await screen.findByText("Yggdrasil Chronicles")).toBeInTheDocument();
-    expect(screen.getByText("v1.4 Finished Cut")).toBeInTheDocument();
+    expect(screen.getByText("v1.5 Publish Cut")).toBeInTheDocument();
   });
 
   it("creates and presents an authoritative character sheet", async () => {
@@ -103,10 +103,10 @@ describe("Title Flow and Character Creation", () => {
 
     fireEvent.click(screen.getByText("Conclude"));
     expect(confirmSpy).toHaveBeenCalled();
-    expect(screen.getByText("The End")).toBeInTheDocument();
+    expect(screen.getByText("The Road Rests")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Return to Game"));
-    expect(screen.queryByText("The End")).not.toBeInTheDocument();
+    expect(screen.queryByText("The Road Rests")).not.toBeInTheDocument();
     expect(screen.getByText("📍 Frontier Gate")).toBeInTheDocument();
 
     confirmSpy.mockRestore();
@@ -125,7 +125,7 @@ describe("Title Flow and Character Creation", () => {
     fireEvent.click(screen.getByText("Conclude"));
 
     expect(confirmSpy).toHaveBeenCalled();
-    expect(screen.queryByText("The End")).not.toBeInTheDocument();
+    expect(screen.queryByText("The Road Rests")).not.toBeInTheDocument();
     expect(screen.getByText(/Frontier Gate/)).toBeInTheDocument();
 
     confirmSpy.mockRestore();

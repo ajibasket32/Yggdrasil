@@ -16,6 +16,7 @@ from app.engines.character import (
     CharacterStats,
     ProgressionEngine,
 )
+from app.engines.combat import CombatAction, CombatantState, CombatEngine
 from app.engines.equipment import (
     EquipmentCandidate,
     EquipmentEngine,
@@ -53,6 +54,7 @@ from app.schemas.gameplay import (
     EquipmentView,
     InventoryItemView,
     InventoryView,
+    ItemUseResult,
     JobProgressView,
     JobView,
     LocationView,
@@ -515,6 +517,135 @@ class CharacterService:
             )
             INVENTORY_OPERATIONS_TOTAL.labels("drop", "success").inc()
             return await self._inventory_view(character_id)
+
+    async def use_item(
+        self,
+        player_id: UUID,
+        character_id: UUID,
+        inventory_item_id: UUID,
+        idempotency_key: str,
+    ) -> ItemUseResult:
+        operation = "inventory.use"
+        fingerprint = self._fingerprint(
+            {
+                "character_id": str(character_id),
+                "inventory_item_id": str(inventory_item_id),
+            }
+        )
+        async with self._uow:
+            existing_record = await self._guard_operation(
+                player_id, idempotency_key, operation, fingerprint
+            )
+            if existing_record is not None:
+                body = existing_record.response_body
+                return ItemUseResult(
+                    character_id=character_id,
+                    item_id=UUID(str(body["item_id"])),
+                    hp_restored=int(str(body["hp_restored"])),
+                    mp_restored=int(str(body["mp_restored"])),
+                    current_hp=int(str(body["current_hp"])),
+                    current_mp=int(str(body["current_mp"])),
+                    quantity_remaining=int(str(body["quantity_remaining"])),
+                )
+            character = await self._owned(player_id, character_id, for_update=True)
+            from app.repositories.combat import CombatRepository
+
+            if (
+                await CombatRepository(self._uow._session).active_for_character(
+                    character.id
+                )
+                is not None
+            ):
+                raise GameplayRuleViolation(
+                    "Items cannot be used from the menu during combat"
+                )
+            result = await self._uow.inventory.get_entry(
+                character_id, inventory_item_id, for_update=True
+            )
+            if result is None:
+                raise GameplayNotFoundError("Inventory item was not found")
+            entry, item = result
+            if item.item_type != "CONSUMABLE" or item.is_quest_item:
+                raise GameplayRuleViolation("Only consumable items can be used")
+            restore_hp = int(item.base_stats.get("restore_hp", 0))
+            restore_mp = int(item.base_stats.get("restore_mp", 0))
+            if restore_hp <= 0 and restore_mp <= 0:
+                raise GameplayRuleViolation("Item has no restorative effect")
+            equipment = await self._uow.equipment.list_for_character(character.id)
+            bonuses: dict[str, int] = {}
+            for _, _, _, equipped_item in equipment:
+                for name, value in equipped_item.base_stats.items():
+                    bonuses[name] = bonuses.get(name, 0) + int(value)
+            derived = CharacterEngine.derive(self._stats(character), bonuses)
+            state = CombatantState(
+                id=character.id,
+                name=character.name,
+                side="PLAYER",
+                level=character.level,
+                hp=min(character.current_hp, derived.max_hp),
+                max_hp=derived.max_hp,
+                mp=min(character.current_mp, derived.max_mp),
+                max_mp=derived.max_mp,
+                stamina=min(character.current_stamina, derived.max_stamina),
+                max_stamina=derived.max_stamina,
+                physical_attack=derived.physical_attack,
+                physical_defense=derived.physical_defense,
+                magic_attack=derived.magic_attack,
+                magic_defense=derived.magic_defense,
+                accuracy=derived.accuracy,
+                evasion=derived.evasion,
+                critical_chance=derived.critical_chance,
+                initiative=derived.initiative,
+            )
+            # Reuse the combat engine's item resolution so out-of-combat use
+            # applies exactly the same restorative effect as combat item use.
+            resolution = CombatEngine.resolve_action(
+                state,
+                state,
+                CombatAction(
+                    "ITEM",
+                    target_id=state.id,
+                    item_id=entry.id,
+                    modifier_percent=restore_hp,
+                ),
+                seed=0,
+                sequence=0,
+            )
+            hp_restored = resolution.healing
+            mp_restored = (
+                min(restore_mp, derived.max_mp - state.mp) if restore_mp > 0 else 0
+            )
+            character.current_hp = resolution.actor.hp
+            character.current_mp = state.mp + mp_restored
+            entry.quantity -= 1
+            quantity_remaining = entry.quantity
+            if entry.quantity == 0:
+                await self._uow.inventory.delete_entry(entry)
+            await self._record_result(
+                player_id,
+                idempotency_key,
+                operation,
+                fingerprint,
+                character.id,
+                extra={
+                    "item_id": str(item.id),
+                    "hp_restored": hp_restored,
+                    "mp_restored": mp_restored,
+                    "current_hp": character.current_hp,
+                    "current_mp": character.current_mp,
+                    "quantity_remaining": quantity_remaining,
+                },
+            )
+            INVENTORY_OPERATIONS_TOTAL.labels("use", "success").inc()
+            return ItemUseResult(
+                character_id=character.id,
+                item_id=item.id,
+                hp_restored=hp_restored,
+                mp_restored=mp_restored,
+                current_hp=character.current_hp,
+                current_mp=character.current_mp,
+                quantity_remaining=quantity_remaining,
+            )
 
     async def split_stack(
         self,

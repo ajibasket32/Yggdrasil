@@ -21,6 +21,7 @@ import type {
   ShopPurchaseResult,
   InnRestResult,
   SaveSummary,
+  UseItemResult,
 } from "../types/gameplay";
 
 interface ApiEnvelope<T> {
@@ -295,6 +296,17 @@ export const gameApi = {
       headers: { "Idempotency-Key": idempotencyKey },
     }),
   saves: (playerId: string) => request<SaveSummary[]>("/saves", playerId),
+  useItem: (
+    playerId: string,
+    characterId: string,
+    inventoryItemId: string,
+    idempotencyKey: string,
+  ) =>
+    request<UseItemResult>(`/characters/${characterId}/items/use`, playerId, {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({ inventory_item_id: inventoryItemId }),
+    }),
   loadSave: (playerId: string, saveId: string, idempotencyKey: string) =>
     request<SaveSummary>("/load", playerId, {
       method: "POST",

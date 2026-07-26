@@ -35,7 +35,9 @@ describe("CombatScene", () => {
       sprite: vi.fn(() => ({
         setScale: vi.fn(),
         setFlipX: vi.fn(),
+        setTint: vi.fn(),
         texture: { key: "slime" },
+        frame: { name: "0" },
         setTexture: vi.fn(),
         x: 100,
         y: 100,

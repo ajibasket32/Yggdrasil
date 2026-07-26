@@ -1,8 +1,18 @@
 # Release Status
 
-Version: 1.4.0
-Status: Finished Cut (full-stack revalidation on 2026-07-26)
-Last reviewed: 2026-07-26
+Version: 1.5.0
+Status: Publish Cut (guided arc, presentation, audio — 2026-07-27)
+Last reviewed: 2026-07-27
+
+## v1.5.0 Publish Cut
+
+The publish round closes the new-player gap found in the v1.4 audit: a
+level-1 quest arc now leads from Valeris City through the Outskirts to
+Greenwood, the first fight is one hop from the start, the elite Sylvan
+Guardian is a real ending condition with a stats epilogue, consumables work
+outside combat, the world has collision and distinct NPC/enemy/travel
+sprites, and the six placeholder tone files were replaced with synthesized
+chiptune loops (tools/audio/generate_bgm.py).
 
 ## Current Release
 
@@ -39,6 +49,7 @@ see `CHANGELOG.md` 1.4.0 for the corrected evidence.
 13. v1.2.0 Content Expansion
 14. v1.3.0 JRPG Presentation Rework
 15. v1.4.0 Finished Cut (audit fixes, load flow, hygiene)
+16. v1.5.0 Publish Cut (guided arc, ending, collision, audio)
 
 ## Unfinished Releases
 

@@ -6,6 +6,7 @@ import slimeUrl from "../assets/monsters/slime.png";
 import goblinUrl from "../assets/monsters/goblin.png";
 
 const PLAYER_IDLE_FRAME = 10;
+const ENEMY_CREATURE_FRAME = 37;
 const COMBAT_PLAYER_TEXTURE = "combat-player";
 
 export default class CombatScene extends Scene {
@@ -139,15 +140,7 @@ export default class CombatScene extends Scene {
 
     if (!player || !enemy) return;
 
-    const nameLower = enemy.name.toLowerCase();
-    let spriteKey = "slime";
-    if (nameLower.includes("goblin")) spriteKey = "goblin";
-    if (nameLower.includes("dragon") || nameLower.includes("boss"))
-      spriteKey = "boss";
-
-    if (this.enemySprite.texture.key !== spriteKey) {
-      this.enemySprite.setTexture(spriteKey);
-    }
+    this.applyEnemyLook(enemy.name);
 
     this.enemyNameText.setText(`Lv ${enemy.level ?? "?"} ${enemy.name}`);
     this.playerHpText.setText(`HP: ${player.current_hp}/${player.max_hp}`);
@@ -191,6 +184,47 @@ export default class CombatScene extends Scene {
     this.lastEnemyHp = enemy.current_hp;
     this.lastPlayerHp = player.current_hp;
     this.updateAuditState(combat, player, enemy);
+  }
+
+  private applyEnemyLook(enemyName: string) {
+    const nameLower = enemyName.toLowerCase();
+    let key = "slime";
+    let frame: number | undefined;
+    let tint = 0xffffff;
+    let scale = 6;
+    if (nameLower.includes("goblin")) {
+      key = "goblin";
+    } else if (nameLower.includes("wasp")) {
+      tint = 0xfacc15;
+      scale = 5;
+    } else if (
+      nameLower.includes("sentry") ||
+      nameLower.includes("guardian") ||
+      nameLower.includes("ancient")
+    ) {
+      key = COMBAT_PLAYER_TEXTURE;
+      frame = ENEMY_CREATURE_FRAME;
+      tint = 0xcbd5e1;
+      scale = 7;
+    } else if (nameLower.includes("dragon") || nameLower.includes("boss")) {
+      key = "boss";
+      scale = 7;
+    } else if (nameLower.includes("crawler")) {
+      tint = 0xf97316;
+    }
+
+    if (
+      this.enemySprite.texture.key !== key ||
+      (frame !== undefined && this.enemySprite.frame.name !== String(frame))
+    ) {
+      if (frame !== undefined) {
+        this.enemySprite.setTexture(key, frame);
+      } else {
+        this.enemySprite.setTexture(key);
+      }
+    }
+    this.enemySprite.setTint(tint);
+    this.enemySprite.setScale(scale);
   }
 
   private updateAuditState(

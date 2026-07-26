@@ -3,6 +3,30 @@
 All notable completed changes are recorded here. Planned work belongs in
 `TASKS.md`, not this file.
 
+## [1.5.0] - 2026-07-27
+
+### Added
+- Guided starter arc: "The Frontier Errand" level-1 quest in Valeris City
+  leads new players through the Outskirts to Greenwood Verge, with a level-1
+  road encounter one hop from the start; "The Sylvan Guardian" finale quest
+  turns the elite Sylvan Branch encounter into the game's ending condition.
+- Out-of-combat consumable use (POST /characters/{id}/items/use) with a Use
+  button in the status menu.
+- Real chiptune BGM: six synthesized looping tracks replace the placeholder
+  tones, generated deterministically by tools/audio/generate_bgm.py.
+- Post-creation intro framing and a proper epilogue: concluding shows a true
+  ending after the Guardian falls (or an early-retirement variant) with level,
+  gold, quest, and chronicle stats.
+- New-player e2e spec covering the full guided arc.
+
+### Changed
+- World presentation: buildings, trees, water, and furniture are now solid
+  (arcade-physics obstacles); NPC markers use the villager sprite, encounter
+  markers the creature sprite, travel points an arrow — instead of tinted
+  player clones; combat enemies get distinct looks per monster family.
+- Player walk animation no longer includes the empty atlas frame (walk
+  flicker fixed); stacked encounter markers now spread per index.
+
 ## [1.4.0] - 2026-07-26
 
 ### Fixed

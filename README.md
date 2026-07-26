@@ -18,7 +18,7 @@ Read these documents in this order:
 
 Supporting records: [`CHANGELOG.md`](CHANGELOG.md), [`RELEASE_NOTES.md`](RELEASE_NOTES.md), [`assets/CATALOG.md`](assets/CATALOG.md), [`docs/adr/`](docs/adr/), and [`DOCUMENTATION_AUDIT.md`](DOCUMENTATION_AUDIT.md).
 
-**Current Version**: v1.4.0 (Finished Cut) - 2026-07-26
+**Current Version**: v1.5.0 (Publish Cut) - 2026-07-27
 
 ## Target Stack
 

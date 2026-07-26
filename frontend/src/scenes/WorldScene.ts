@@ -2,8 +2,13 @@ import { Scene } from "phaser";
 import type { Npc, Location, EncounterDefinition } from "../types/gameplay";
 import tilesUrl from "../assets/tilesets/world.png";
 import playerUrl from "../assets/characters/RPG_assets.png";
+import travelArrowUrl from "../assets/ui/rpg/arrowBeige_right.png";
 
 const PLAYER_IDLE_FRAME = 10;
+// Atlas frame 8 is empty; the walk cycle uses the three drawn frames.
+const PLAYER_WALK_FRAMES = [9, 10, 11, 10];
+const NPC_FRAME = 13;
+const CREATURE_FRAME = 37;
 const PLAYER_SPEED = 200;
 const INTERACTION_RADIUS = 72;
 
@@ -26,7 +31,14 @@ interface MapProfile {
   spawn: { x: number; y: number };
   musicKey: "city" | "interior" | "outskirts" | "forest";
   combatBackgroundKey: "city_gate" | "forest";
+  /** Solid rectangles [x, y, w, h] the player collides with. */
+  obstacles: [number, number, number, number][];
 }
+
+const treeBoxes = (
+  trees: [number, number][],
+): [number, number, number, number][] =>
+  trees.map(([x, y]) => [x - 30, y - 40, 60, 80]);
 
 interface MarkerPosition {
   x: number;
@@ -74,6 +86,20 @@ const MAPS = {
     spawn: { x: 780, y: 560 },
     musicKey: "city",
     combatBackgroundKey: "city_gate",
+    obstacles: [
+      [1040, 80, 360, 220],
+      [980, 250, 230, 190],
+      [360, 240, 260, 180],
+      [675, 120, 250, 150],
+      [720, 690, 180, 210],
+      ...treeBoxes([
+        [160, 190],
+        [250, 260],
+        [1450, 450],
+        [1300, 760],
+        [210, 720],
+      ]),
+    ],
   },
   outskirts: {
     key: "outskirts",
@@ -89,6 +115,17 @@ const MAPS = {
     spawn: { x: 260, y: 520 },
     musicKey: "outskirts",
     combatBackgroundKey: "forest",
+    obstacles: [
+      [560, 260, 120, 90],
+      [950, 680, 120, 90],
+      ...treeBoxes([
+        [1180, 230],
+        [1320, 310],
+        [1470, 480],
+        [1280, 735],
+        [1510, 810],
+      ]),
+    ],
   },
   greenwood: {
     key: "greenwood",
@@ -104,6 +141,17 @@ const MAPS = {
     spawn: { x: 300, y: 560 },
     musicKey: "forest",
     combatBackgroundKey: "forest",
+    obstacles: treeBoxes([
+      [130, 180],
+      [230, 320],
+      [330, 760],
+      [710, 210],
+      [780, 770],
+      [1090, 370],
+      [1330, 260],
+      [1490, 430],
+      [1560, 760],
+    ]),
   },
   sylvan: {
     key: "sylvan",
@@ -120,6 +168,20 @@ const MAPS = {
     spawn: { x: 280, y: 640 },
     musicKey: "forest",
     combatBackgroundKey: "forest",
+    obstacles: [
+      [1130, 120, 190, 760],
+      ...treeBoxes([
+        [130, 180],
+        [230, 320],
+        [330, 760],
+        [710, 210],
+        [780, 770],
+        [1090, 370],
+        [1330, 260],
+        [1490, 430],
+        [1560, 760],
+      ]),
+    ],
   },
   blacksmith: {
     key: "blacksmith",
@@ -135,6 +197,11 @@ const MAPS = {
     spawn: { x: 680, y: 520 },
     musicKey: "interior",
     combatBackgroundKey: "city_gate",
+    obstacles: [
+      [250, 230, 260, 210],
+      [600, 350, 340, 120],
+      [980, 390, 120, 170],
+    ],
   },
   inn: {
     key: "inn",
@@ -150,6 +217,14 @@ const MAPS = {
     spawn: { x: 700, y: 540 },
     musicKey: "interior",
     combatBackgroundKey: "city_gate",
+    obstacles: [
+      [240, 210, 250, 90],
+      [240, 340, 250, 90],
+      [900, 210, 250, 90],
+      [900, 340, 250, 90],
+      [540, 230, 250, 150],
+      [1010, 510, 110, 110],
+    ],
   },
 } satisfies Record<string, MapProfile>;
 
@@ -167,6 +242,8 @@ export default class WorldScene extends Scene {
   private interactionHint!: Phaser.GameObjects.Text;
   private markers: Phaser.GameObjects.Group | null = null;
   private mapLayer: Phaser.GameObjects.Group | null = null;
+  private obstacleGroup: Phaser.Physics.Arcade.StaticGroup | null = null;
+  private obstacleCollider: Phaser.Physics.Arcade.Collider | null = null;
   private mapWidth = MAPS.city.width;
   private mapHeight = MAPS.city.height;
   private auditEnabled = false;
@@ -181,6 +258,9 @@ export default class WorldScene extends Scene {
   preload() {
     if (!this.textures.exists("tiles")) {
       this.load.image("tiles", tilesUrl);
+    }
+    if (!this.textures.exists("travel-arrow")) {
+      this.load.image("travel-arrow", travelArrowUrl);
     }
     if (!this.textures.exists("player")) {
       this.load.spritesheet("player", playerUrl, {
@@ -210,6 +290,7 @@ export default class WorldScene extends Scene {
     this.player.setCollideWorldBounds(true);
     this.player.setDepth(this.player.y);
     this.createAnimations();
+    this.buildObstacles();
 
     this.cursors = this.input.keyboard!.createCursorKeys();
     this.wasd = this.input.keyboard!.addKeys("W,A,S,D,E") as any;
@@ -263,6 +344,13 @@ export default class WorldScene extends Scene {
     // The registry outlives this scene; drop listeners when the scene stops
     // or they fire against destroyed game objects.
     this.events.once("shutdown", () => {
+      // Scene shutdown destroys these objects; drop the stale references so
+      // the next create() doesn't touch destroyed groups/colliders.
+      this.obstacleGroup = null;
+      this.obstacleCollider = null;
+      this.markers = null;
+      this.mapLayer = null;
+      this.closestMarker = null;
       this.registry.events.off(
         "changedata-locationName",
         this.updateLocation,
@@ -320,11 +408,29 @@ export default class WorldScene extends Scene {
       if (this.player) {
         this.player.setPosition(nextProfile.spawn.x, nextProfile.spawn.y);
       }
+      this.buildObstacles();
       this.refreshMarkers();
     }
 
     if (this.locationText) {
       this.locationText.setText(nextProfile.title);
+    }
+  }
+
+  private buildObstacles() {
+    this.obstacleCollider?.destroy();
+    this.obstacleGroup?.clear(true, true);
+    this.obstacleGroup = this.physics.add.staticGroup();
+    for (const [x, y, w, h] of this.currentProfile.obstacles) {
+      const zone = this.add.zone(x + w / 2, y + h / 2, w, h);
+      this.physics.add.existing(zone, true);
+      this.obstacleGroup.add(zone);
+    }
+    if (this.player) {
+      this.obstacleCollider = this.physics.add.collider(
+        this.player,
+        this.obstacleGroup,
+      );
     }
   }
 
@@ -494,8 +600,7 @@ export default class WorldScene extends Scene {
       this.anims.create({
         key: "player-walk",
         frames: this.anims.generateFrameNumbers("player", {
-          start: 8,
-          end: 11,
+          frames: PLAYER_WALK_FRAMES,
         }),
         frameRate: 8,
         repeat: -1,
@@ -543,21 +648,23 @@ export default class WorldScene extends Scene {
     const lowerName = name.toLowerCase();
 
     if (key === "blacksmith" || key === "inn") {
-      const anchor = key === "blacksmith" ? { x: 430, y: 390 } : { x: 700, y: 430 };
+      const anchor = key === "blacksmith" ? { x: 450, y: 500 } : { x: 700, y: 430 };
       if (type === "NPC") return { x: anchor.x + index * 150, y: anchor.y };
       if (type === "TRAVEL") return { x: 300 + index * 160, y: 620 };
-      return { x: 960 + index * 140, y: 560 };
+      return { x: 300 + index * 140, y: 700 };
     }
     if (type === "NPC" && lowerName.includes("hagar"))
-      return { x: 450, y: 345 };
+      return { x: 450, y: 455 };
     if (type === "NPC" && lowerName.includes("elena"))
       return { x: 780, y: 720 };
     if (type === "NPC" && lowerName.includes("kael"))
       return { x: 1010, y: 520 };
     if (type === "NPC" && lowerName.includes("silas"))
       return { x: 680, y: 430 };
-    if (type === "ENCOUNTER")
-      return { x: key === "city" ? 1270 : 1275, y: 560 };
+    if (type === "ENCOUNTER") {
+      const base = key === "city" ? 1270 : key === "sylvan" ? 930 : 1275;
+      return { x: base + index * 140, y: 560 };
+    }
     if (type === "TRAVEL" && lowerName.includes("outskirts")) {
       return { x: 820, y: 840 };
     }
@@ -575,16 +682,24 @@ export default class WorldScene extends Scene {
   }
 
   private addMarker(data: any, type: MarkerType, position: MarkerPosition) {
-    const markerTint =
-      type === "NPC" ? 0x86efac : type === "ENCOUNTER" ? 0xf87171 : 0xfef08a;
-    const sprite = this.add.sprite(
-      position.x,
-      position.y,
-      "player",
-      PLAYER_IDLE_FRAME,
-    );
-    sprite.setScale(type === "TRAVEL" ? 2 : 2.5);
-    sprite.setTint(markerTint);
+    let sprite: Phaser.GameObjects.Sprite;
+    if (type === "NPC") {
+      sprite = this.add.sprite(position.x, position.y, "player", NPC_FRAME);
+      sprite.setScale(2.5);
+    } else if (type === "ENCOUNTER") {
+      sprite = this.add.sprite(
+        position.x,
+        position.y,
+        "player",
+        CREATURE_FRAME,
+      );
+      sprite.setScale(2.5);
+      sprite.setTint(0xf87171);
+    } else {
+      sprite = this.add.sprite(position.x, position.y, "travel-arrow");
+      sprite.setScale(1.4);
+      sprite.setTint(0xfef08a);
+    }
     sprite.setDepth(position.y + 10);
     (sprite as any).markerData = data;
     (sprite as any).markerType = type;
@@ -659,7 +774,7 @@ export default class WorldScene extends Scene {
     let minDistance = INTERACTION_RADIUS;
 
     this.markers?.getChildren().forEach((child: any) => {
-      if (child.texture && child.texture.key === "player") {
+      if (child.markerType !== undefined) {
         const dist = Phaser.Math.Distance.Between(
           this.player.x,
           this.player.y,

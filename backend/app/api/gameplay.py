@@ -17,6 +17,7 @@ from app.schemas.gameplay import (
     EquipItemRequest,
     EquipmentView,
     InventoryView,
+    ItemUseResult,
     JobMutationRequest,
     JobProgressView,
     LocationView,
@@ -27,6 +28,7 @@ from app.schemas.gameplay import (
     TravelRequest,
     TravelResult,
     UnequipItemRequest,
+    UseItemRequest,
 )
 from app.schemas.save import ApiResponse, ResponseMeta
 from app.services.gameplay import GameplayForbiddenError
@@ -233,6 +235,27 @@ async def get_inventory(
     """Return the authoritative inventory."""
     return ApiResponse(
         data=await service.inventory(player_id, character_id),
+        meta=_meta(request),
+    )
+
+
+@router.post(
+    "/characters/{character_id}/items/use",
+    response_model=ApiResponse[ItemUseResult],
+)
+async def use_item(
+    character_id: UUID,
+    payload: UseItemRequest,
+    request: Request,
+    player_id: PlayerId,
+    idempotency_key: IdempotencyKey,
+    service: CharacterServiceDependency,
+) -> ApiResponse[ItemUseResult]:
+    """Consume one restorative item outside of combat."""
+    return ApiResponse(
+        data=await service.use_item(
+            player_id, character_id, payload.inventory_item_id, idempotency_key
+        ),
         meta=_meta(request),
     )
 

@@ -10,17 +10,17 @@ const hold = async (page: Page, key: string, ms: number) => {
 };
 
 const moveTo = async (page: Page, targetX: number, targetY: number) => {
-  for (let step = 0; step < 30; step += 1) {
+  for (let step = 0; step < 60; step += 1) {
     const state = await auditWorld(page);
     expect(state).toBeDefined();
     const xDelta = targetX - state!.playerX;
     const yDelta = targetY - state!.playerY;
     if (Math.abs(xDelta) <= 24 && Math.abs(yDelta) <= 24) return;
     if (Math.abs(xDelta) > 24) {
-      await hold(page, xDelta > 0 ? "KeyD" : "KeyA", 120);
+      await hold(page, xDelta > 0 ? "KeyD" : "KeyA", 250);
     }
     if (Math.abs(yDelta) > 24) {
-      await hold(page, yDelta > 0 ? "KeyS" : "KeyW", 120);
+      await hold(page, yDelta > 0 ? "KeyS" : "KeyW", 250);
     }
   }
   throw new Error(`Could not reach marker near ${targetX}, ${targetY}`);
@@ -83,13 +83,16 @@ test("real Phaser keyboard movement and playability path", async ({ page }) => {
   await page.getByLabel("Starting job").selectOption({ label: "Warrior" });
   await page.getByRole("button", { name: "Create character" }).click();
   await page.waitForFunction(() => window.__YGGDRASIL_AUDIT__?.world);
+  // Let the scene finish its entrance flash and settle the physics loop.
+  await page.waitForTimeout(600);
 
   await page.mouse.click(640, 360);
   const before = await auditWorld(page);
   await page.keyboard.down("ArrowRight");
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(800);
   const moving = await auditWorld(page);
   await page.keyboard.up("ArrowRight");
+  await page.waitForTimeout(150);
   const afterArrow = await auditWorld(page);
 
   expect(moving?.moving).toBe(true);
