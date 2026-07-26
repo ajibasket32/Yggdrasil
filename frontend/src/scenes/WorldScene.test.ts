@@ -151,6 +151,8 @@ describe("WorldScene", () => {
           E: { isDown: false },
         })),
         JustDown: vi.fn(() => false),
+        on: vi.fn(),
+        off: vi.fn(),
       },
     };
     scene.cameras = {
@@ -169,6 +171,7 @@ describe("WorldScene", () => {
     };
     scene.tweens = { add: vi.fn() };
     scene.game = { events: { emit: vi.fn() } };
+    scene.events = { once: vi.fn(), on: vi.fn(), off: vi.fn() };
 
     // Mock registry
     const registryCallbacks: any = {};
@@ -177,6 +180,7 @@ describe("WorldScene", () => {
         on: vi.fn((event, callback, context) => {
           registryCallbacks[event] = callback.bind(context);
         }),
+        off: vi.fn(),
       },
       get: vi.fn(),
       _trigger: (event: string) => {
@@ -247,10 +251,9 @@ describe("WorldScene", () => {
     scene.markers.getChildren.mockReturnValue([mockMarker]);
     scene.player.x = 105;
     scene.player.y = 105;
-    scene.wasd.E.isDown = true;
-    vi.mocked(Phaser.Input.Keyboard.JustDown).mockReturnValue(true);
 
     scene.update();
+    scene.interactWithClosest();
     expect(scene.interactionHint.setVisible).toHaveBeenCalledWith(true);
     expect(scene.game.events.emit).toHaveBeenCalledWith(
       "phaser-interact",
@@ -277,12 +280,12 @@ describe("WorldScene", () => {
       },
     ];
     scene.markers.getChildren.mockReturnValue(markers);
-    vi.mocked(Phaser.Input.Keyboard.JustDown).mockReturnValue(true);
 
     // Travel
     scene.player.x = 101;
     scene.player.y = 101;
     scene.update();
+    scene.interactWithClosest();
     expect(scene.game.events.emit).toHaveBeenCalledWith(
       "phaser-travel",
       expect.anything(),
@@ -292,6 +295,7 @@ describe("WorldScene", () => {
     scene.player.x = 201;
     scene.player.y = 201;
     scene.update();
+    scene.interactWithClosest();
     expect(scene.game.events.emit).toHaveBeenCalledWith(
       "phaser-encounter",
       expect.anything(),

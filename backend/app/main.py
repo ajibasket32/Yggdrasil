@@ -238,7 +238,7 @@ def create_app() -> FastAPI:
 
     application = FastAPI(
         title="Yggdrasil Chronicles API",
-        version="0.8.0",
+        version="1.4.0",
         docs_url="/docs" if settings.environment == "development" else None,
         redoc_url=None,
         lifespan=lifespan,

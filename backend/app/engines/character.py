@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Protocol
 from uuid import UUID
 
 STAT_NAMES = (
@@ -50,6 +51,31 @@ class DerivedStats:
 class CharacterBuild:
     stats: CharacterStats
     derived: DerivedStats
+
+
+class ProgressionCharacter(Protocol):
+    """Mutable canonical character state accepted by progression application."""
+
+    level: int
+    experience: int
+    skill_points: int
+    strength: int
+    dexterity: int
+    agility: int
+    vitality: int
+    intelligence: int
+    wisdom: int
+    charisma: int
+    current_hp: int
+    current_mp: int
+    current_stamina: int
+
+
+class ProgressionJob(Protocol):
+    """Mutable canonical job progression state."""
+
+    job_level: int
+    experience: int
 
 
 @dataclass(frozen=True)
@@ -199,6 +225,53 @@ class ProgressionEngine:
             stats=CharacterStats(**next_stats),
             unlocked_skill_ids=unlocked,
         )
+
+    @classmethod
+    def apply_experience(
+        cls,
+        character: ProgressionCharacter,
+        character_job: ProgressionJob,
+        *,
+        job_max_level: int,
+        job_stat_modifiers: dict[str, int],
+        skill_unlocks: list[tuple[UUID, int]],
+        already_unlocked: set[UUID],
+        amount: int,
+    ) -> ProgressionResult:
+        """Apply one XP award to canonical state.
+
+        A character level-up restores HP/MP/stamina to their new maximums;
+        an award without a level-up never heals.
+        """
+        result = cls.award_experience(
+            level=character.level,
+            experience=character.experience,
+            job_level=character_job.job_level,
+            job_experience=character_job.experience,
+            job_max_level=job_max_level,
+            skill_points=character.skill_points,
+            stats=CharacterStats(
+                **{name: int(getattr(character, name)) for name in STAT_NAMES}
+            ),
+            job_stat_modifiers=job_stat_modifiers,
+            skill_unlocks=skill_unlocks,
+            already_unlocked=already_unlocked,
+            amount=amount,
+        )
+        leveled_up = result.level > character.level
+        character.level = result.level
+        character.experience = result.experience
+        character.skill_points = result.skill_points
+        for name, value in result.stats.as_dict().items():
+            setattr(character, name, value)
+        character_job.job_level = result.job_level
+        character_job.experience = result.job_experience
+        if leveled_up:
+            derived = CharacterEngine.derive(result.stats)
+            character.current_hp = derived.max_hp
+            character.current_mp = derived.max_mp
+            character.current_stamina = derived.max_stamina
+        return result
 
     @classmethod
     def prerequisites_met(

@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "yggdrasil-chronicles-backend"
-version = "1.2.0"
+version = "1.4.0"
 description = "Validated context-grounded narrative over deterministic JRPG systems"
 authors = ["Yggdrasil Chronicles Contributors"]
 package-mode = false
@@ -19,7 +19,6 @@ sqlalchemy = { version = "2.0.41", extras = ["asyncio"] }
 starlette = ">=0.40.0"
 structlog = "25.3.0"
 uvicorn = { version = "0.34.2", extras = ["standard"] }
-aiosqlite = "^0.22.1"
 jsonschema = "^4.26.0"
 
 [tool.poetry.group.dev.dependencies]

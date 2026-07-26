@@ -38,6 +38,39 @@ const GameCanvas = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Game | null>(null);
 
+  const applyMode = () => {
+    const game = gameRef.current;
+    if (!game || !game.isBooted) return;
+
+    if (locationName) {
+      game.registry.set("locationName", locationName);
+    }
+    if (combatState) {
+      game.registry.set("combatState", combatState);
+    }
+    if (npcs) {
+      game.registry.set("npcs", npcs);
+    }
+    if (reachableLocations) {
+      game.registry.set("reachableLocations", reachableLocations);
+    }
+    if (encounters) {
+      game.registry.set("encounters", encounters);
+    }
+    game.registry.set("presentationLocation", presentationLocation);
+
+    const active = mode === "COMBAT" ? "CombatScene" : "WorldScene";
+    const inactive = mode === "COMBAT" ? "WorldScene" : "CombatScene";
+    if (game.scene.isActive(inactive)) {
+      game.scene.stop(inactive);
+    }
+    if (!game.scene.isActive(active)) {
+      game.scene.start(active);
+    }
+  };
+  const applyModeRef = useRef(applyMode);
+  applyModeRef.current = applyMode;
+
   useEffect(() => {
     if (!containerRef.current) return;
 
@@ -63,6 +96,12 @@ const GameCanvas = ({
 
     const game = new Game(config);
     gameRef.current = game;
+    if (window.location.search.includes("audit=1")) {
+      (window as { __YGGDRASIL_GAME__?: Game }).__YGGDRASIL_GAME__ = game;
+    }
+    game.events.once("ready", () => {
+      applyModeRef.current();
+    });
 
     return () => {
       gameRef.current?.destroy(true);
@@ -91,40 +130,7 @@ const GameCanvas = ({
   }, [onTravel, onInteract, onEncounter]);
 
   useEffect(() => {
-    if (!gameRef.current) return;
-
-    if (locationName) {
-      gameRef.current.registry.set("locationName", locationName);
-    }
-    if (combatState) {
-      gameRef.current.registry.set("combatState", combatState);
-    }
-    if (npcs) {
-      gameRef.current.registry.set("npcs", npcs);
-    }
-    if (reachableLocations) {
-      gameRef.current.registry.set("reachableLocations", reachableLocations);
-    }
-    if (encounters) {
-      gameRef.current.registry.set("encounters", encounters);
-    }
-    gameRef.current.registry.set("presentationLocation", presentationLocation);
-
-    if (mode === "COMBAT") {
-      if (gameRef.current.scene.isActive("WorldScene")) {
-        gameRef.current.scene.stop("WorldScene");
-      }
-      if (!gameRef.current.scene.isActive("CombatScene")) {
-        gameRef.current.scene.start("CombatScene");
-      }
-    } else {
-      if (gameRef.current.scene.isActive("CombatScene")) {
-        gameRef.current.scene.stop("CombatScene");
-      }
-      if (!gameRef.current.scene.isActive("WorldScene")) {
-        gameRef.current.scene.start("WorldScene");
-      }
-    }
+    applyModeRef.current();
   }, [
     mode,
     locationName,

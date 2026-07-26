@@ -59,7 +59,7 @@ describe("Save and Load Flow", () => {
     fireEvent.click(endButton);
 
     await waitFor(() => {
-      expect(calls).toContain("DELETE /api/v1/save/character-1");
+      expect(calls).toContain("DELETE /api/v1/characters/character-1");
     });
 
     expect(await screen.findByText("Yggdrasil Chronicles")).toBeInTheDocument();

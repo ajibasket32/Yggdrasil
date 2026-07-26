@@ -3,7 +3,12 @@ import json
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from app.engines.inventory import InventoryEngine, InventoryEntry, ItemRule
+from app.engines.inventory import (
+    InventoryEngine,
+    InventoryEntry,
+    InventoryRuleError,
+    ItemRule,
+)
 from app.models.gameplay import InventoryItem
 from app.models.idempotency_record import IdempotencyRecord
 from app.repositories.gameplay import GameUnitOfWork
@@ -63,12 +68,8 @@ class MerchantService:
             "item_id": str(item_id),
         }
         async with self._world_uow:
-            # Re-using world_uow's idempotency repository via GameUnitOfWork
-            # if they share the session. Actually, let's keep it simple
-            # and use world_uow's idempotency.
             existing = await self._guard(player_id, key, operation, payload)
 
-            # Use game_uow for character and inventory updates
             async with self._game_uow:
                 character = await self._game_uow.characters.get_owned(
                     player_id, character_id, for_update=True
@@ -116,7 +117,6 @@ class MerchantService:
                     is_droppable=item.is_droppable,
                 )
 
-                # We only support quantity 1 for now as per instructions
                 quantity = 1
                 current_weight = round(
                     sum(float(i.weight) * e.quantity for e, i in entries), 2
@@ -131,18 +131,10 @@ class MerchantService:
                         current_weight=current_weight,
                         max_weight=float(inventory.max_weight),
                     )
-                except Exception as e:
-                    raise WorldRuleViolation(str(e)) from e
+                except InventoryRuleError as error:
+                    raise WorldRuleViolation(str(error)) from error
 
-                # Apply updates
                 character.gold -= shop_item.price
-                await self._world_uow.world.progress_matching(
-                    player_id, character, "NPC_HELP", UUID(str(shop_id))
-                )
-                await self._world_uow.world.progress_matching(
-                    player_id, character, "NPC_HELP", UUID(str(shop_item.shop_id))
-                )
-                # Allow shop buy to count as NPC_HELP for the owner too
                 await self._world_uow.world.progress_matching(
                     player_id, character, "NPC_HELP", UUID(str(shop.owner_npc_id))
                 )

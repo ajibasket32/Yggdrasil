@@ -329,3 +329,13 @@ export interface Narrative {
   context_memory_count: number;
   available_topics: DialogueTopic[];
 }
+
+export interface SaveSummary {
+  save_id: string;
+  character_id: string;
+  save_name: string;
+  save_version: number;
+  world_tick: number;
+  status: string;
+  created_at: string;
+}

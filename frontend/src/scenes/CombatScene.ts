@@ -40,6 +40,9 @@ export default class CombatScene extends Scene {
   }
 
   create() {
+    this.lastEnemyHp = 0;
+    this.lastPlayerHp = 0;
+    this.isAnimating = false;
     const bg = this.add.graphics();
     bg.fillGradientStyle(0x1e1b4b, 0x1e1b4b, 0x0f172a, 0x0f172a, 1);
     bg.fillRect(0, 0, this.cameras.main.width, this.cameras.main.height);
@@ -113,11 +116,18 @@ export default class CombatScene extends Scene {
 
     this.syncState();
 
-    this.registry.events.on(
-      "changedata-combatState",
-      () => this.syncState(),
-      this,
-    );
+    this.registry.events.on("changedata-combatState", this.onCombatState, this);
+    this.events.once("shutdown", () => {
+      this.registry.events.off(
+        "changedata-combatState",
+        this.onCombatState,
+        this,
+      );
+    });
+  }
+
+  private onCombatState() {
+    this.syncState();
   }
 
   private syncState() {

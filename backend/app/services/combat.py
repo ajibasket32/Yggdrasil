@@ -1,11 +1,13 @@
 import hashlib
 import json
+import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Literal, cast
 from uuid import UUID
 
 from pydantic import JsonValue
 
+from app.core.config import get_settings
 from app.core.metrics import COMBAT_ACTIONS_TOTAL, COMBAT_ENCOUNTERS_TOTAL
 from app.engines.character import CharacterEngine, CharacterStats, ProgressionEngine
 from app.engines.combat import (
@@ -130,7 +132,7 @@ class CombatService:
                     player_id=player_id,
                     character_id=character.id,
                     encounter_definition_id=definition.id,
-                    seed=request.seed,
+                    seed=self._resolve_seed(request.seed),
                     status="ACTIVE",
                     round_number=1,
                     action_sequence=0,
@@ -160,7 +162,7 @@ class CombatService:
                 None,
                 "START",
                 f"Combat begins: {character.name} faces {monster.name}.",
-                {"seed": request.seed, "turn_order": encounter.turn_order},
+                {"seed": encounter.seed, "turn_order": encounter.turn_order},
             )
             await self._event(
                 encounter,
@@ -535,6 +537,12 @@ class CombatService:
             loot_chance_percent=monster.loot_chance_percent,
             seed=encounter.seed,
         )
+        character.current_hp = max(
+            1,
+            self._by_side(
+                await self._uow.combat.participants(encounter.id), "PLAYER"
+            ).current_hp,
+        )
         await self._apply_experience(character, reward.experience)
         character.gold += reward.gold
         items: list[str] = []
@@ -552,12 +560,6 @@ class CombatService:
             "items": items,
         }
         encounter.rewards_applied = True
-        character.current_hp = max(
-            1,
-            self._by_side(
-                await self._uow.combat.participants(encounter.id), "PLAYER"
-            ).current_hp,
-        )
         await self._event(
             encounter,
             "combat.ended",
@@ -583,22 +585,10 @@ class CombatService:
             raise DefinitionNotFoundError("Active job progression is missing")
         unlocks = await self._uow.definitions.list_job_skills(job.id)
         unlocked = await self._uow.characters.skill_ids(character.id)
-        result = ProgressionEngine.award_experience(
-            level=character.level,
-            experience=character.experience,
-            job_level=character_job.job_level,
-            job_experience=character_job.experience,
+        result = ProgressionEngine.apply_experience(
+            character,
+            character_job,
             job_max_level=job.max_level,
-            skill_points=character.skill_points,
-            stats=CharacterStats(
-                strength=character.strength,
-                dexterity=character.dexterity,
-                agility=character.agility,
-                vitality=character.vitality,
-                intelligence=character.intelligence,
-                wisdom=character.wisdom,
-                charisma=character.charisma,
-            ),
             job_stat_modifiers=job.stat_modifiers,
             skill_unlocks=[
                 (unlock.skill_id, unlock.required_level) for unlock in unlocks
@@ -606,13 +596,6 @@ class CombatService:
             already_unlocked=unlocked,
             amount=amount,
         )
-        character.level = result.level
-        character.experience = result.experience
-        character.skill_points = result.skill_points
-        for name, value in result.stats.as_dict().items():
-            setattr(character, name, value)
-        character_job.job_level = result.job_level
-        character_job.experience = result.job_experience
         for skill_id in result.unlocked_skill_ids:
             await self._uow.characters.add_skill(
                 CharacterSkill(
@@ -999,6 +982,16 @@ class CombatService:
                 expires_at=datetime.now(UTC) + timedelta(hours=24),
             )
         )
+
+    @staticmethod
+    def _resolve_seed(requested: int | None) -> int:
+        """Trust a client seed only in development/test; otherwise self-seed."""
+        if requested is not None and get_settings().environment in {
+            "development",
+            "test",
+        }:
+            return requested
+        return secrets.randbelow(2**31)
 
     @staticmethod
     def _skill_effect(skill: Skill) -> str:

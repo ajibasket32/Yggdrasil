@@ -146,6 +146,11 @@ class AwardExperienceRequest(BaseModel):
     amount: int = Field(gt=0, le=1_000_000)
 
 
+class CharacterDeletionResult(BaseModel):
+    character_id: UUID
+    deleted: bool
+
+
 class JobMutationRequest(BaseModel):
     job_id: UUID
 

@@ -5,9 +5,11 @@ from uuid import UUID
 from fastapi import APIRouter, Header, Request
 
 from app.api.dependencies import CharacterServiceDependency
+from app.core.config import get_settings
 from app.schemas.gameplay import (
     AwardExperienceRequest,
     CharacterCreationDefinitions,
+    CharacterDeletionResult,
     CharacterSheet,
     CharacterSummary,
     CreateCharacterRequest,
@@ -27,6 +29,7 @@ from app.schemas.gameplay import (
     UnequipItemRequest,
 )
 from app.schemas.save import ApiResponse, ResponseMeta
+from app.services.gameplay import GameplayForbiddenError
 
 router = APIRouter(tags=["gameplay"])
 
@@ -102,6 +105,24 @@ async def get_character(
     )
 
 
+@router.delete(
+    "/characters/{character_id}",
+    response_model=ApiResponse[CharacterDeletionResult],
+)
+async def delete_character(
+    character_id: UUID,
+    request: Request,
+    player_id: PlayerId,
+    idempotency_key: IdempotencyKey,
+    service: CharacterServiceDependency,
+) -> ApiResponse[CharacterDeletionResult]:
+    """Permanently retire one owned character and its dependent state."""
+    return ApiResponse(
+        data=await service.delete_character(player_id, character_id, idempotency_key),
+        meta=_meta(request),
+    )
+
+
 @router.get(
     "/characters/{character_id}/jobs",
     response_model=ApiResponse[list[JobProgressView]],
@@ -144,7 +165,11 @@ async def award_experience(
     idempotency_key: IdempotencyKey,
     service: CharacterServiceDependency,
 ) -> ApiResponse[CharacterSheet]:
-    """Apply an engine-authorized deterministic XP event."""
+    """Apply an engine-authorized deterministic XP event (dev/test only)."""
+    if get_settings().environment not in {"development", "test"}:
+        raise GameplayForbiddenError(
+            "Direct experience awards are disabled in this environment"
+        )
     return ApiResponse(
         data=await service.award_experience(
             player_id, character_id, payload.amount, idempotency_key

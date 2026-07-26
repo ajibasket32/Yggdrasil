@@ -82,6 +82,73 @@ def test_progression_applies_identical_levels_stats_and_unlocks() -> None:
     assert first.unlocked_skill_ids == (skill_id,)
 
 
+class _FakeProgressionCharacter:
+    def __init__(self) -> None:
+        self.level = 1
+        self.experience = 0
+        self.skill_points = 0
+        self.strength = 10
+        self.dexterity = 10
+        self.agility = 10
+        self.vitality = 10
+        self.intelligence = 10
+        self.wisdom = 10
+        self.charisma = 10
+        self.current_hp = 3
+        self.current_mp = 2
+        self.current_stamina = 1
+
+
+class _FakeProgressionJob:
+    def __init__(self) -> None:
+        self.job_level = 1
+        self.experience = 0
+
+
+def test_apply_experience_level_up_restores_resources() -> None:
+    character = _FakeProgressionCharacter()
+    job = _FakeProgressionJob()
+
+    result = ProgressionEngine.apply_experience(
+        character,
+        job,
+        job_max_level=15,
+        job_stat_modifiers={"vitality": 2},
+        skill_unlocks=[],
+        already_unlocked=set(),
+        amount=100,
+    )
+
+    assert result.level == 2
+    assert character.level == 2
+    assert character.vitality == 12
+    derived = CharacterEngine.derive(result.stats)
+    assert character.current_hp == derived.max_hp
+    assert character.current_mp == derived.max_mp
+    assert character.current_stamina == derived.max_stamina
+
+
+def test_apply_experience_without_level_up_never_heals() -> None:
+    character = _FakeProgressionCharacter()
+    job = _FakeProgressionJob()
+
+    result = ProgressionEngine.apply_experience(
+        character,
+        job,
+        job_max_level=15,
+        job_stat_modifiers={"vitality": 2},
+        skill_unlocks=[],
+        already_unlocked=set(),
+        amount=50,
+    )
+
+    assert result.level == 1
+    assert character.experience == 50
+    assert character.current_hp == 3
+    assert character.current_mp == 2
+    assert character.current_stamina == 1
+
+
 def test_branching_job_prerequisites_support_all_and_any() -> None:
     warrior = uuid4()
     cleric = uuid4()

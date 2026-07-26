@@ -31,7 +31,7 @@ describe("Title Flow and Character Creation", () => {
     installFetch(false);
     render(<App />);
     expect(await screen.findByText("Yggdrasil Chronicles")).toBeInTheDocument();
-    expect(screen.getByText("v1.1 JRPG Polish Release")).toBeInTheDocument();
+    expect(screen.getByText("v1.4 Finished Cut")).toBeInTheDocument();
   });
 
   it("creates and presents an authoritative character sheet", async () => {
@@ -58,6 +58,7 @@ describe("Title Flow and Character Creation", () => {
     installFetch(false);
     const fetchMock = vi.mocked(fetch);
     fetchMock.mockImplementationOnce(() => response(definitions));
+    fetchMock.mockImplementationOnce(() => response([]));
     fetchMock.mockImplementationOnce(() => response([]));
     fetchMock.mockImplementationOnce(() => response("Name unavailable", false));
     render(<App />);

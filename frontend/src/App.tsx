@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import {
   FormEvent,
   useCallback,
@@ -15,7 +14,6 @@ import WorldPanel from "./components/WorldPanel";
 import ShopOverlay from "./components/ShopOverlay";
 import GameCanvas from "./components/GameCanvas";
 import type { PresentationLocation } from "./scenes/WorldScene";
-import portraitAtlasUrl from "./assets/characters/RPG_assets.png";
 import titleBgmUrl from "./assets/audio/title.wav";
 import cityBgmUrl from "./assets/audio/city.wav";
 import interiorBgmUrl from "./assets/audio/interior.wav";
@@ -44,6 +42,7 @@ import type {
   Shop,
   ShopItem,
   InnRestResult,
+  SaveSummary,
 } from "./types/gameplay";
 
 const statLabels = {
@@ -114,6 +113,7 @@ const App = () => {
   const [existingCharacters, setExistingCharacters] = useState<
     CharacterSummary[]
   >([]);
+  const [saves, setSaves] = useState<SaveSummary[]>([]);
   const [character, setCharacter] = useState<CharacterSheet | null>(null);
   const [inventory, setInventory] = useState<Inventory | null>(null);
   const [equipment, setEquipment] = useState<Equipment | null>(null);
@@ -208,15 +208,23 @@ const App = () => {
     [playerId],
   );
 
+  const refreshTitleData = useCallback(async () => {
+    const [nextDefinitions, characters, nextSaves] = await Promise.all([
+      gameApi.definitions(),
+      gameApi.characters(playerId),
+      Promise.resolve(gameApi.saves(playerId)).catch(
+        () => [] as SaveSummary[],
+      ),
+    ]);
+    setDefinitions(nextDefinitions);
+    setExistingCharacters(characters);
+    setSaves(nextSaves ?? []);
+  }, [playerId]);
+
   useEffect(() => {
     const load = async () => {
       try {
-        const [nextDefinitions, characters] = await Promise.all([
-          gameApi.definitions(),
-          gameApi.characters(playerId),
-        ]);
-        setDefinitions(nextDefinitions);
-        setExistingCharacters(characters);
+        await refreshTitleData();
       } catch (caught) {
         setError(
           caught instanceof Error ? caught.message : "Unable to load game data",
@@ -226,7 +234,7 @@ const App = () => {
       }
     };
     void load();
-  }, [inspectCharacter, playerId]);
+  }, [refreshTitleData]);
 
   useEffect(() => {
     if (audioReady) return;
@@ -590,7 +598,7 @@ const App = () => {
       try {
         const shopData: Shop = await gameApi.shop(playerId, shopId);
         setCurrentShop(shopData);
-      } catch (caught: any) {
+      } catch (caught) {
         setError(
           caught instanceof Error ? caught.message : "Unable to open shop",
         );
@@ -618,7 +626,7 @@ const App = () => {
         setLastPurchase(item.name);
         await inspectCharacter(character.id);
         setTimeout(() => setLastPurchase(null), 3000);
-      } catch (caught: any) {
+      } catch (caught) {
         setError(caught instanceof Error ? caught.message : "Purchase failed");
       } finally {
         setBusy(false);
@@ -643,7 +651,7 @@ const App = () => {
           `Rested at the Inn. Restored ${restResult.hp_restored} HP and ${restResult.mp_restored} MP.`,
         );
         await inspectCharacter(character.id);
-      } catch (caught: any) {
+      } catch (caught) {
         setError(caught instanceof Error ? caught.message : "Inn rest failed");
       } finally {
         setBusy(false);
@@ -672,13 +680,30 @@ const App = () => {
     }
   };
 
+  const loadSave = async (save: SaveSummary) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await gameApi.loadSave(playerId, save.save_id, crypto.randomUUID());
+      await inspectCharacter(save.character_id);
+      returnToExploration();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Load failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const deleteCharacter = async () => {
     if (character === null) return;
     setBusy(true);
     try {
-      await gameApi.deleteSave(playerId, character.id, crypto.randomUUID());
+      await gameApi.deleteCharacter(playerId, character.id, crypto.randomUUID());
+      window.localStorage.removeItem(combatStorageKey(character.id));
       setCharacter(null);
+      setCombat(null);
       setMenuView("NONE");
+      await refreshTitleData().catch(() => undefined);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Deletion failed");
     } finally {
@@ -710,7 +735,7 @@ const App = () => {
               className="eyebrow"
               style={{ color: "#fff", marginBottom: "2rem" }}
             >
-              v1.1 JRPG Polish Release
+              v1.4 Finished Cut
             </p>
             <div className="title-menu">
               {existingCharacters.length > 0 ? (
@@ -734,6 +759,30 @@ const App = () => {
               >
                 New Game
               </button>
+              {saves.length > 0 && (
+                <div className="title-saves">
+                  <p className="eyebrow" style={{ color: "#fff" }}>
+                    Load Chronicle
+                  </p>
+                  {saves.slice(0, 5).map((save) => {
+                    const owner = existingCharacters.find(
+                      (summary) => summary.id === save.character_id,
+                    );
+                    return (
+                      <button
+                        key={save.save_id}
+                        className="kenney-button secondary"
+                        disabled={busy}
+                        onClick={() => void loadSave(save)}
+                      >
+                        {save.save_name}
+                        {owner ? ` — ${owner.name}` : ""} ·{" "}
+                        {new Date(save.created_at).toLocaleString()}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <div
                 className="muted"
                 style={{ marginTop: "2rem", fontSize: "0.8rem" }}
@@ -750,30 +799,42 @@ const App = () => {
           </p>
         )}
 
+        {character !== null && (
+          <GameCanvas
+            mode={combat !== null ? "COMBAT" : "EXPLORATION"}
+            combatState={combat}
+            locationName={character.current_location.name}
+            presentationLocation={presentationLocation}
+            npcs={npcs}
+            reachableLocations={locations.filter((l) => l.reachable)}
+            encounters={encounters}
+            onTravel={(loc) => void travel(loc, character.id)}
+            onInteract={(npc) => {
+              setActiveNpc(npc);
+              setPresentationLocation(presentationForNpc(npc));
+              setMenuView("WORLD_PANEL");
+              void dialogue(npc, "GREETING");
+            }}
+            onEncounter={(enc) => void startCombat(enc)}
+          />
+        )}
+
         {combat !== null && character !== null && (
-          <>
-            <GameCanvas
-              mode="COMBAT"
-              combatState={combat}
-              locationName={character.current_location.name}
-              presentationLocation={presentationLocation}
-            />
-            <div className="jrpg-ui-layer">
-              <div className="bottom-panel">
-                <CombatPanel
-                  combat={combat}
-                  skills={character.skills}
-                  inventory={inventory}
-                  busy={busy}
-                  onAction={(action, skillId, inventoryItemId) => {
-                    void combatAction(action, skillId, inventoryItemId);
-                  }}
-                  onFlee={() => void fleeCombat()}
-                  onReturn={() => void leaveCombat()}
-                />
-              </div>
+          <div className="jrpg-ui-layer">
+            <div className="bottom-panel">
+              <CombatPanel
+                combat={combat}
+                skills={character.skills}
+                inventory={inventory}
+                busy={busy}
+                onAction={(action, skillId, inventoryItemId) => {
+                  void combatAction(action, skillId, inventoryItemId);
+                }}
+                onFlee={() => void fleeCombat()}
+                onReturn={() => void leaveCombat()}
+              />
             </div>
-          </>
+          </div>
         )}
 
         {character === null &&
@@ -784,7 +845,7 @@ const App = () => {
               <p className="eyebrow">New Game</p>
               <h2>Create your character</h2>
               <div className="portrait-preview">
-                <img src={portraitAtlasUrl} alt="Portrait" />
+                <span className="portrait-sprite" role="img" aria-label="Portrait" />
               </div>
               <p>
                 Race, job, statistics, starting skills, inventory, and location
@@ -856,27 +917,11 @@ const App = () => {
           </section>
         ) : character !== null && combat === null ? (
           <>
-            <GameCanvas
-              mode="EXPLORATION"
-              locationName={character.current_location.name}
-              presentationLocation={presentationLocation}
-              npcs={npcs}
-              reachableLocations={locations.filter((l) => l.reachable)}
-              encounters={encounters}
-              onTravel={(loc) => void travel(loc, character.id)}
-              onInteract={(npc) => {
-                setActiveNpc(npc);
-                setPresentationLocation(presentationForNpc(npc));
-                setMenuView("WORLD_PANEL");
-                void dialogue(npc, "GREETING");
-              }}
-              onEncounter={(enc) => void startCombat(enc)}
-            />
             <div className="jrpg-ui-layer">
               <div className="hud-overlay jrpg-panel">
                 <div className="character-status-compact">
                   <div className="portrait-mini">
-                    <img src={portraitAtlasUrl} alt="Portrait" />
+                    <span className="portrait-sprite" role="img" aria-label="Portrait" />
                   </div>
                   <div style={{ flexGrow: 1 }}>
                     <div

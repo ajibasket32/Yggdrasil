@@ -19,7 +19,7 @@ class EncounterDefinitionView(BaseModel):
 class StartCombatRequest(BaseModel):
     character_id: UUID
     encounter_definition_id: UUID
-    seed: int = Field(ge=0, le=2_147_483_647)
+    seed: int | None = Field(default=None, ge=0, le=2_147_483_647)
 
 
 class CombatActionRequest(BaseModel):

@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 CURRENT_SAVE_SCHEMA_VERSION = 1
-ENGINE_VERSION = "0.8.0"
+ENGINE_VERSION = "1.4.0"
 
 
 class SaveSnapshotV1(BaseModel):

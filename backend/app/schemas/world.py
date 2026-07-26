@@ -145,7 +145,7 @@ class ShopView(BaseModel):
 
 class ShopPurchaseRequest(BaseModel):
     character_id: UUID
-    shop_id: UUID
+    shop_id: UUID | None = None
     item_id: UUID
 
 

@@ -7,10 +7,15 @@ from sqlalchemy import func, select
 
 from app.core.database import session_factory
 from app.main import app
+from app.models.combat import CombatEncounter
 from app.models.gameplay import Character, InventoryItem
+from app.models.save_game import SaveGame
+from app.repositories.combat import CombatUnitOfWork
 from app.repositories.gameplay import GameStateRepository, GameUnitOfWork
 from app.repositories.save import SaveUnitOfWork
+from app.schemas.combat import StartCombatRequest
 from app.schemas.gameplay import CreateCharacterRequest
+from app.services.combat import CombatService
 from app.services.gameplay import CharacterService
 from app.services.save import SaveService
 
@@ -153,6 +158,79 @@ async def test_inventory_equipment_travel_and_save_restore(
         == 5
     )
     assert next(slot for slot in equipment.slots if slot.code == "main_hand").item
+
+
+@pytest.mark.asyncio
+async def test_character_deletion_removes_dependents_and_is_idempotent(
+    clean_gameplay_database: None,
+) -> None:
+    player_id = uuid4()
+    created = await _create_character(player_id)
+
+    async with session_factory() as session:
+        await SaveService(
+            SaveUnitOfWork(session), GameStateRepository(session)
+        ).create_save(player_id, created.id, "Before deletion", "save-before-delete")
+
+    async with session_factory() as session:
+        service = CharacterService(GameUnitOfWork(session))
+        locations = await service.locations(player_id, created.id)
+        verge = next(
+            location
+            for location in locations
+            if location.reachable and location.name == "Greenwood Verge"
+        )
+        await service.travel(player_id, created.id, verge.id, "travel-to-verge")
+    async with session_factory() as session:
+        combat = CombatService(CombatUnitOfWork(session))
+        encounter = (await combat.available_encounters(player_id, created.id))[0]
+        state = await combat.start(
+            player_id,
+            StartCombatRequest(
+                character_id=created.id,
+                encounter_definition_id=encounter.id,
+            ),
+            "start-before-delete",
+        )
+    assert state.status in {"ACTIVE", "DEFEAT"}
+
+    headers = {"X-Player-ID": str(player_id), "Idempotency-Key": "delete-character"}
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        deleted = await client.delete(
+            f"/api/v1/characters/{created.id}", headers=headers
+        )
+        replayed = await client.delete(
+            f"/api/v1/characters/{created.id}", headers=headers
+        )
+        listed = await client.get(
+            "/api/v1/characters", headers={"X-Player-ID": str(player_id)}
+        )
+
+    assert deleted.status_code == 200
+    assert deleted.json()["data"] == {
+        "character_id": str(created.id),
+        "deleted": True,
+    }
+    assert replayed.status_code == 200
+    assert replayed.json()["data"] == deleted.json()["data"]
+    assert listed.json()["data"] == []
+
+    async with session_factory() as session:
+        character_count = await session.scalar(
+            select(func.count()).select_from(Character)
+        )
+        item_count = await session.scalar(
+            select(func.count()).select_from(InventoryItem)
+        )
+        encounter_count = await session.scalar(
+            select(func.count()).select_from(CombatEncounter)
+        )
+        save_count = await session.scalar(select(func.count()).select_from(SaveGame))
+    assert character_count == 0
+    assert item_count == 0
+    assert encounter_count == 0
+    assert save_count == 0
 
 
 @pytest.mark.asyncio
