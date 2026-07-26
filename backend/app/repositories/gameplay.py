@@ -24,6 +24,8 @@ from app.models.gameplay import (
     Race,
     Skill,
 )
+from app.models.save_game import SaveGame
+from app.models.world import WorldEvent
 from app.repositories.save import IdempotencyRepository
 from app.repositories.world import WorldRepository, WorldSnapshot
 
@@ -160,6 +162,17 @@ class CharacterRepository:
             statement = statement.with_for_update()
         result = await self._session.execute(statement)
         return result.scalar_one_or_none()
+
+    async def delete_owned(self, character: Character) -> None:
+        """Hard-delete one character; dependents without DB cascade go first."""
+        await self._session.execute(
+            delete(WorldEvent).where(WorldEvent.character_id == character.id)
+        )
+        await self._session.execute(
+            delete(SaveGame).where(SaveGame.character_id == character.id)
+        )
+        await self._session.delete(character)
+        await self._session.flush()
 
     async def list_owned(self, player_id: UUID) -> list[Character]:
         result = await self._session.execute(

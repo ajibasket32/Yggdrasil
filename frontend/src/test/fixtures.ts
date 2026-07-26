@@ -424,6 +424,7 @@ export const installFetch = (
           : response(combatState("ACTIVE"));
       }
       if (url.endsWith("/characters/character-1")) return response(sheet);
+      if (url.endsWith("/saves")) return response([]);
       if (url.endsWith("/save") && init?.method === "POST") {
         return response({ id: "save-1" });
       }

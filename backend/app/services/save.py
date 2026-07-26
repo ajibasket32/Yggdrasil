@@ -227,7 +227,9 @@ class SaveService:
             if existing is not None:
                 self._assert_same_fingerprint(existing, fingerprint)
                 stored_id = UUID(str(existing.response_body["save_id"]))
-                loaded = await self._load_owned_save(player_id, stored_id)
+                loaded = await self._load_owned_save(
+                    player_id, stored_id, restore=False
+                )
                 LOAD_DURATION_SECONDS.observe(perf_counter() - started_at)
                 return loaded
 
@@ -308,6 +310,7 @@ class SaveService:
         save_id: UUID,
         *,
         for_update: bool = False,
+        restore: bool = True,
     ) -> LoadedSave:
         save = await self._uow.saves.get(
             player_id,
@@ -317,8 +320,10 @@ class SaveService:
         if save is None:
             SAVE_FAILURES_TOTAL.labels("load", "not_found").inc()
             raise SaveNotFoundError("Save was not found")
-        if self._game_state is not None and await self._game_state.has_active_combat(
-            player_id, save.character_id
+        if (
+            restore
+            and self._game_state is not None
+            and await self._game_state.has_active_combat(player_id, save.character_id)
         ):
             SAVE_FAILURES_TOTAL.labels("load", "active_combat").inc()
             raise SaveActiveCombatError("Cannot load a save while combat is active")
@@ -349,7 +354,7 @@ class SaveService:
                 "success",
             ).inc()
 
-        if self._game_state is not None and snapshot.character.get("id"):
+        if restore and self._game_state is not None and snapshot.character.get("id"):
             try:
                 await self._game_state.restore(
                     player_id,

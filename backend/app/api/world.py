@@ -29,6 +29,7 @@ from app.schemas.world import (
     ShopView,
     WorldStateView,
 )
+from app.services.world import WorldRuleViolation
 
 router = APIRouter(tags=["world"])
 PlayerId = Annotated[UUID, Header(alias="X-Player-ID")]
@@ -352,6 +353,8 @@ async def purchase_item(
     service: MerchantServiceDependency,
 ) -> ApiResponse[ShopPurchaseResult]:
     """Purchase one item from a shop using gold."""
+    if payload.shop_id is not None and payload.shop_id != shop_id:
+        raise WorldRuleViolation("Body shop_id does not match the path shop id")
     return ApiResponse(
         data=await service.purchase_item(
             player_id,

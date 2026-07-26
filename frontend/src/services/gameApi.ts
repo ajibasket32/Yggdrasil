@@ -20,6 +20,7 @@ import type {
   Shop,
   ShopPurchaseResult,
   InnRestResult,
+  SaveSummary,
 } from "../types/gameplay";
 
 interface ApiEnvelope<T> {
@@ -290,6 +291,22 @@ export const gameApi = {
     }),
   deleteSave: (playerId: string, saveId: string, idempotencyKey: string) =>
     request<unknown>(`/save/${saveId}`, playerId, {
+      method: "DELETE",
+      headers: { "Idempotency-Key": idempotencyKey },
+    }),
+  saves: (playerId: string) => request<SaveSummary[]>("/saves", playerId),
+  loadSave: (playerId: string, saveId: string, idempotencyKey: string) =>
+    request<SaveSummary>("/load", playerId, {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({ save_id: saveId }),
+    }),
+  deleteCharacter: (
+    playerId: string,
+    characterId: string,
+    idempotencyKey: string,
+  ) =>
+    request<unknown>(`/characters/${characterId}`, playerId, {
       method: "DELETE",
       headers: { "Idempotency-Key": idempotencyKey },
     }),

@@ -43,15 +43,21 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         duration_seconds = perf_counter() - started_at
         path = request.url.path
+        # Label metrics with the matched route template, never the raw path,
+        # to keep label cardinality bounded (paths embed UUIDs).
+        route = request.scope.get("route")
+        metric_path = getattr(route, "path_format", None) or "unmatched"
         status_code = response.status_code
         response.headers[REQUEST_ID_HEADER] = request_id
 
-        HTTP_REQUESTS_TOTAL.labels(request.method, path, str(status_code)).inc()
-        HTTP_REQUEST_DURATION_SECONDS.labels(request.method, path).observe(
+        HTTP_REQUESTS_TOTAL.labels(request.method, metric_path, str(status_code)).inc()
+        HTTP_REQUEST_DURATION_SECONDS.labels(request.method, metric_path).observe(
             duration_seconds
         )
         if status_code >= 400:
-            HTTP_ERRORS_TOTAL.labels(request.method, path, str(status_code)).inc()
+            HTTP_ERRORS_TOTAL.labels(
+                request.method, metric_path, str(status_code)
+            ).inc()
 
         self._logger.info(
             "HTTP request completed",

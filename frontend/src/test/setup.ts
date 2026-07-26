@@ -55,9 +55,11 @@ vi.mock("phaser", () => ({
         on: vi.fn(),
       },
     };
+    isBooted = true;
     events = {
       on: vi.fn(),
       off: vi.fn(),
+      once: vi.fn(),
     };
   },
   Scene: class MockScene {

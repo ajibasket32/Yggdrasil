@@ -1,6 +1,33 @@
-Nothing should be ignored in this case, as the changes only include source/config files (LICENSE and PRIVACY_POLICY.md) without any build artifacts, dependencies, or temporary files.
+# Environment
+.env
+.env.local
+.env.*.local
 
-Therefore, the output is empty:
+# Node
+node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/artifacts/
+frontend/test-results/
+frontend/playwright-report/
+frontend/playwright-results.json
 
-```(empty)
-```
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Logs and temp
+*.log
+*.tmp

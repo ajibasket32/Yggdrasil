@@ -3,6 +3,44 @@
 All notable completed changes are recorded here. Planned work belongs in
 `TASKS.md`, not this file.
 
+## [1.4.0] - 2026-07-26
+
+### Fixed
+- Frontend: Phaser game instance is now created once and kept alive across
+  exploration/combat transitions instead of being destroyed and rebuilt on
+  every combat entry. This removes the "Framebuffer status: Incomplete
+  Attachment" page errors and combat-scene boot races.
+- Frontend: the ending screen's "Finalize & Delete Save" no longer calls the
+  save-deletion endpoint with a character id; it uses the new
+  `DELETE /api/v1/characters/{id}` endpoint and refreshes the title screen.
+- Frontend: interior maps no longer stack every NPC/travel/encounter marker on
+  a single pixel.
+- Frontend: character portraits show a single sprite frame instead of the whole
+  atlas grid.
+- Backend: level-up now consistently restores HP/MP/stamina on every XP path
+  (combat, quests, direct awards) instead of only on some of them.
+- Backend: replaying a load request with the same Idempotency-Key no longer
+  re-restores the save (progress can no longer be rewound by a retry).
+- Backend: Prometheus metrics use route templates instead of raw URLs,
+  fixing unbounded label cardinality.
+- E2E: the ready-to-use and real-Phaser specs were updated for the v1.3
+  Valeris City starting location; Playwright now serializes specs against the
+  shared backend.
+- Repo: restored a real `.gitignore`; `node_modules`, build output, coverage,
+  `__pycache__`, and `.env` are no longer tracked.
+
+### Added
+- Load Chronicle on the title screen: lists saves from `GET /api/v1/saves` and
+  restores one via `POST /api/v1/load`.
+- `DELETE /api/v1/characters/{character_id}` endpoint for retiring a
+  character.
+
+### Changed
+- Combat seeds are generated server-side; client-supplied seeds are honored
+  only in development/test environments.
+- The self-service XP endpoint is gated to development/test environments.
+- Engine and app versions unified to 1.4.0.
+
 ## [1.2.0-rc.1] - 2026-06-20
 
 ### Added

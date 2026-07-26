@@ -100,8 +100,7 @@ test("real Phaser keyboard movement and playability path", async ({ page }) => {
   const afterWasd = await auditWorld(page);
   expect(afterWasd!.playerX).toBeGreaterThan(afterArrow!.playerX);
 
-  await travelTo(page, "Valeris City");
-  await moveTo(page, 200, 200);
+  await moveTo(page, 680, 430);
   await page.keyboard.press("KeyE");
   await expect(
     page.getByRole("heading", { name: "People nearby" }),

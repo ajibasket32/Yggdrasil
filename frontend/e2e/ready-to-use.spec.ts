@@ -83,7 +83,6 @@ test("ready-to-use gameplay smoke path", async ({ page }) => {
   await page.screenshot({ path: "artifacts/ready-05-npc-greet.png" });
   await closeMenuIfOpen(page);
 
-  await travelTo(page, "Valeris City");
   await page.getByRole("button", { name: "Quests" }).click();
   await page.getByRole("button", { name: "Browse Shop" }).click();
   await expect(page.getByText("Your Gold:")).toBeVisible();

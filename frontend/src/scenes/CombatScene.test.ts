@@ -57,6 +57,7 @@ describe("CombatScene", () => {
       main: { width: 800, height: 600, shake: vi.fn() },
     };
     scene.tweens = { add: vi.fn() };
+    scene.events = { once: vi.fn(), on: vi.fn(), off: vi.fn() };
 
     // Mock registry
     const registryCallbacks: any = {};
@@ -65,6 +66,7 @@ describe("CombatScene", () => {
         on: vi.fn((event, callback, context) => {
           registryCallbacks[event] = callback.bind(context);
         }),
+        off: vi.fn(),
       },
       get: vi.fn(),
       _trigger: (event: string) => {

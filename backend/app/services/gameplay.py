@@ -43,6 +43,7 @@ from app.models.idempotency_record import IdempotencyRecord
 from app.repositories.gameplay import GameUnitOfWork
 from app.schemas.gameplay import (
     CharacterCreationDefinitions,
+    CharacterDeletionResult,
     CharacterSheet,
     CharacterSummary,
     CreateCharacterRequest,
@@ -89,6 +90,11 @@ class GameplayConflictError(GameplayError):
 class GameplayRuleViolation(GameplayError):
     code = "GAMEPLAY_RULE_VIOLATION"
     status_code = 400
+
+
+class GameplayForbiddenError(GameplayError):
+    code = "GAMEPLAY_FORBIDDEN"
+    status_code = 403
 
 
 class GameplayIdempotencyConflict(GameplayConflictError):
@@ -292,14 +298,10 @@ class CharacterService:
                 raise DefinitionNotFoundError("Active job progression is missing")
             unlocks = await self._uow.definitions.list_job_skills(job.id)
             unlocked_ids = await self._uow.characters.skill_ids(character.id)
-            result = ProgressionEngine.award_experience(
-                level=character.level,
-                experience=character.experience,
-                job_level=character_job.job_level,
-                job_experience=character_job.experience,
+            result = ProgressionEngine.apply_experience(
+                character,
+                character_job,
                 job_max_level=job.max_level,
-                skill_points=character.skill_points,
-                stats=self._stats(character),
                 job_stat_modifiers=job.stat_modifiers,
                 skill_unlocks=[
                     (unlock.skill_id, unlock.required_level) for unlock in unlocks
@@ -307,12 +309,6 @@ class CharacterService:
                 already_unlocked=unlocked_ids,
                 amount=amount,
             )
-            character.level = result.level
-            character.experience = result.experience
-            character.skill_points = result.skill_points
-            self._apply_stats(character, result.stats)
-            character_job.job_level = result.job_level
-            character_job.experience = result.job_experience
             skills_to_add = [
                 CharacterSkill(
                     character_id=character.id,
@@ -324,10 +320,6 @@ class CharacterService:
             if skills_to_add:
                 await self._uow.characters.add_skills(skills_to_add)
 
-            derived = CharacterEngine.derive(result.stats)
-            character.current_hp = derived.max_hp
-            character.current_mp = derived.max_mp
-            character.current_stamina = derived.max_stamina
             await self._record_result(
                 player_id,
                 idempotency_key,
@@ -337,6 +329,32 @@ class CharacterService:
             )
             CHARACTER_OPERATIONS_TOTAL.labels("award_experience", "success").inc()
             return await self._sheet(character)
+
+    async def delete_character(
+        self,
+        player_id: UUID,
+        character_id: UUID,
+        idempotency_key: str,
+    ) -> CharacterDeletionResult:
+        operation = "character.delete"
+        fingerprint = self._fingerprint({"character_id": str(character_id)})
+        async with self._uow:
+            existing = await self._guard_operation(
+                player_id, idempotency_key, operation, fingerprint
+            )
+            if existing is not None:
+                return CharacterDeletionResult(character_id=character_id, deleted=True)
+            character = await self._owned(player_id, character_id, for_update=True)
+            await self._uow.characters.delete_owned(character)
+            await self._record_result(
+                player_id,
+                idempotency_key,
+                operation,
+                fingerprint,
+                character_id,
+            )
+            CHARACTER_OPERATIONS_TOTAL.labels("delete", "success").inc()
+            return CharacterDeletionResult(character_id=character_id, deleted=True)
 
     async def unlock_job(
         self,
@@ -1139,11 +1157,6 @@ class CharacterService:
             wisdom=character.wisdom,
             charisma=character.charisma,
         )
-
-    @staticmethod
-    def _apply_stats(character: Character, stats: CharacterStats) -> None:
-        for name, value in stats.as_dict().items():
-            setattr(character, name, value)
 
     @staticmethod
     def _entry(entry: InventoryItem) -> InventoryEntry:

@@ -1,16 +1,26 @@
 # Release Status
 
-Version: 1.2.0-rc.1
-Status: Release Candidate (post-merge validation passed)
-Last reviewed: 2026-06-20
+Version: 1.4.0
+Status: Finished Cut (full-stack revalidation on 2026-07-26)
+Last reviewed: 2026-07-26
 
 ## Current Release
 
-**v1.2.0-rc.1** is ready for GA evidence review. Implementation of Shop, Inn,
-Quest expansion, safe generated-content tooling, and real Phaser 2D playability
-fixes is complete. PR #33 merged into `main` at commit
-`2f1aa46a5c3b06963a8fd118e27104ece0e615a2`, with GitHub CI and strict
-full-stack release validation passing.
+**v1.4.0** is the played-through, defect-fixed cut. A fresh full-stack audit on
+2026-07-26 found and fixed: a Phaser game-instance teardown/rebuild on every
+combat transition (WebGL framebuffer errors, scene boot races, leaked registry
+listeners), a broken ending flow (save-deletion endpoint called with a
+character id), an unused server-side load path (now surfaced as Load Chronicle
+on the title screen), inconsistent level-up healing across XP paths, a
+load-replay bug that could rewind progress, client-controlled combat seeds, an
+ungated XP self-award endpoint, unbounded Prometheus label cardinality, and a
+repository that tracked `node_modules`, build output, and `.env` because
+`.gitignore` contained prose instead of patterns. Two of three e2e specs had
+been broken since the v1.3 start-location migration and were repaired.
+
+Honesty note: earlier "Real Phaser 2D Playability E2E: PASS" claims below were
+recorded against the pre-v1.3 start location and no longer held at audit time;
+see `CHANGELOG.md` 1.4.0 for the corrected evidence.
 
 ## Completed Releases
 
@@ -27,6 +37,8 @@ full-stack release validation passing.
 11. v1.0.0 MVP Release
 12. v1.1.0 JRPG Polish
 13. v1.2.0 Content Expansion
+14. v1.3.0 JRPG Presentation Rework
+15. v1.4.0 Finished Cut (audit fixes, load flow, hygiene)
 
 ## Unfinished Releases
 

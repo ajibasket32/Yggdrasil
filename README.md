@@ -18,7 +18,7 @@ Read these documents in this order:
 
 Supporting records: [`CHANGELOG.md`](CHANGELOG.md), [`RELEASE_NOTES.md`](RELEASE_NOTES.md), [`assets/CATALOG.md`](assets/CATALOG.md), [`docs/adr/`](docs/adr/), and [`DOCUMENTATION_AUDIT.md`](DOCUMENTATION_AUDIT.md).
 
-**Current Version**: v1.2.0-rc.1 (Ready-to-use hardening) - 2026-06-19
+**Current Version**: v1.4.0 (Finished Cut) - 2026-07-26
 
 ## Target Stack
 
@@ -63,6 +63,20 @@ Start the complete foundation stack:
 ```bash
 docker compose up --build
 ```
+
+### Dev Mode (hot reload)
+
+Run the infrastructure in Docker but the app processes locally:
+
+```bash
+docker compose up -d postgres redis qdrant
+cd frontend && npm install && npm run dev
+```
+
+The Vite dev server on `http://localhost:5173` proxies `/api` to
+`http://localhost:8000`; run the backend locally against the dockerized
+services with `DATABASE_URL`/`REDIS_URL` pointing at `localhost`, or simply
+`docker compose up -d backend` and keep only the frontend hot-reloading.
 
 Development endpoints:
 

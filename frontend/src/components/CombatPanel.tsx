@@ -119,8 +119,7 @@ const CombatPanel = ({
         </ol>
       </div>
 
-      <div className="combatants" style={{ display: "none" }}>
-        {/* We hide the old combatants block since GameCanvas now renders HP bars, but we keep it in DOM for screen readers if needed */}
+      <div className="combatants sr-only">
         {[player, enemy].map((participant) => (
           <article key={participant.id} className="combatant-card">
             <p className="eyebrow">{participant.side}</p>

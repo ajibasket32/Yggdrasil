@@ -9,7 +9,7 @@ from app.core.metrics import (
     QUEST_TRANSITIONS_TOTAL,
     WORLD_EVENTS_TOTAL,
 )
-from app.engines.character import CharacterEngine, CharacterStats, ProgressionEngine
+from app.engines.character import ProgressionEngine
 from app.engines.world import (
     QuestEngine,
     QuestRuleError,
@@ -626,36 +626,21 @@ class WorldService:
             raise WorldRuleViolation("Active job progression is missing")
         character_job, job = row
         unlocks = await self._uow.world.job_skills(job.id)
-        result = ProgressionEngine.award_experience(
-            level=character.level,
-            experience=character.experience,
-            job_level=character_job.job_level,
-            job_experience=character_job.experience,
+        result = ProgressionEngine.apply_experience(
+            character,
+            character_job,
             job_max_level=job.max_level,
-            skill_points=character.skill_points,
-            stats=self._stats(character),
             job_stat_modifiers=job.stat_modifiers,
             skill_unlocks=[(value.skill_id, value.required_level) for value in unlocks],
             already_unlocked=await self._uow.world.skill_ids(character.id),
             amount=amount,
         )
-        character.level = result.level
-        character.experience = result.experience
-        character.skill_points = result.skill_points
-        for name, value in result.stats.as_dict().items():
-            setattr(character, name, value)
-        character_job.job_level = result.job_level
-        character_job.experience = result.job_experience
         for skill_id in result.unlocked_skill_ids:
             await self._uow.world.add(
                 CharacterSkill(
                     character_id=character.id, skill_id=skill_id, skill_level=1
                 )
             )
-        derived = CharacterEngine.derive(result.stats)
-        character.current_hp = derived.max_hp
-        character.current_mp = derived.max_mp
-        character.current_stamina = derived.max_stamina
 
     async def _quest_view(
         self, quest: Quest, state: CharacterQuest | None
@@ -1041,18 +1026,6 @@ class WorldService:
         if reputation >= 25:
             return "ALLY"
         return "INITIATE"
-
-    @staticmethod
-    def _stats(character: Character) -> CharacterStats:
-        return CharacterStats(
-            strength=character.strength,
-            dexterity=character.dexterity,
-            agility=character.agility,
-            vitality=character.vitality,
-            intelligence=character.intelligence,
-            wisdom=character.wisdom,
-            charisma=character.charisma,
-        )
 
     @staticmethod
     def _fingerprint(payload: dict[str, object]) -> str:

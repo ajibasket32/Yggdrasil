@@ -172,6 +172,7 @@ export default class WorldScene extends Scene {
   private auditEnabled = false;
   private currentProfile: MapProfile = MAPS.city;
   private nearbyPrompt: string | null = null;
+  private closestMarker: Phaser.GameObjects.Sprite | null = null;
 
   constructor() {
     super("WorldScene");
@@ -191,6 +192,7 @@ export default class WorldScene extends Scene {
 
   create() {
     this.auditEnabled = window.location.search.includes("audit=1");
+    this.closestMarker = null;
     this.mapLayer = this.add.group();
     this.markers = this.add.group();
 
@@ -211,6 +213,9 @@ export default class WorldScene extends Scene {
 
     this.cursors = this.input.keyboard!.createCursorKeys();
     this.wasd = this.input.keyboard!.addKeys("W,A,S,D,E") as any;
+    // Interact on the keydown event itself: polling JustDown misses the
+    // near-instant keydown/keyup pairs some browsers deliver.
+    this.input.keyboard!.on("keydown-E", this.interactWithClosest, this);
 
     this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
 
@@ -255,6 +260,31 @@ export default class WorldScene extends Scene {
       this.refreshMarkers,
       this,
     );
+    // The registry outlives this scene; drop listeners when the scene stops
+    // or they fire against destroyed game objects.
+    this.events.once("shutdown", () => {
+      this.registry.events.off(
+        "changedata-locationName",
+        this.updateLocation,
+        this,
+      );
+      this.registry.events.off(
+        "changedata-presentationLocation",
+        this.updateLocation,
+        this,
+      );
+      this.registry.events.off("changedata-npcs", this.refreshMarkers, this);
+      this.registry.events.off(
+        "changedata-encounters",
+        this.refreshMarkers,
+        this,
+      );
+      this.registry.events.off(
+        "changedata-reachableLocations",
+        this.refreshMarkers,
+        this,
+      );
+    });
 
     this.updateLocation();
     this.refreshMarkers();
@@ -512,8 +542,12 @@ export default class WorldScene extends Scene {
     const key = this.currentProfile.key;
     const lowerName = name.toLowerCase();
 
-    if (key === "blacksmith") return { x: 430, y: 390 };
-    if (key === "inn") return { x: 820, y: 430 };
+    if (key === "blacksmith" || key === "inn") {
+      const anchor = key === "blacksmith" ? { x: 430, y: 390 } : { x: 700, y: 430 };
+      if (type === "NPC") return { x: anchor.x + index * 150, y: anchor.y };
+      if (type === "TRAVEL") return { x: 300 + index * 160, y: 620 };
+      return { x: 960 + index * 140, y: 560 };
+    }
     if (type === "NPC" && lowerName.includes("hagar"))
       return { x: 450, y: 345 };
     if (type === "NPC" && lowerName.includes("elena"))
@@ -639,6 +673,7 @@ export default class WorldScene extends Scene {
       }
     });
 
+    this.closestMarker = closestMarker;
     if (closestMarker) {
       const type = closestMarker.markerType as MarkerType;
       const data = closestMarker.markerData;
@@ -647,14 +682,16 @@ export default class WorldScene extends Scene {
       const hint = `E ${verb}: ${data.name}`;
       this.nearbyPrompt = hint;
       this.interactionHint.setText(hint).setVisible(true);
-
-      if (Phaser.Input.Keyboard.JustDown(this.wasd.E)) {
-        this.handleInteraction(type, data);
-      }
     } else {
       this.nearbyPrompt = null;
       this.interactionHint.setVisible(false);
     }
+  }
+
+  private interactWithClosest() {
+    const marker = this.closestMarker as any;
+    if (!marker) return;
+    this.handleInteraction(marker.markerType as MarkerType, marker.markerData);
   }
 
   private handleInteraction(type: MarkerType, data: any) {
